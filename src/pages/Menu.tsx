@@ -19,11 +19,13 @@ export default function Menu() {
   const unidades = lineas.reduce((t, l) => t + l.cantidad, 0)
   const total = lineas.reduce((t, l) => t + precioUnitario(l) * l.cantidad, 0)
 
-  useEffect(() => {
+  const cargar = () => {
+    setError(null)
     cargarCatalogo()
       .then(setCatalogo)
       .catch(() => setError('No pudimos cargar el menú. Revisa tu conexión e intenta de nuevo.'))
-  }, [])
+  }
+  useEffect(cargar, [])
 
   const porCategoria = useMemo(() => {
     if (!catalogo) return []
@@ -80,7 +82,14 @@ export default function Menu() {
       </nav>
 
       <main className="mx-auto max-w-5xl px-4">
-        {error && <p className="mt-10 rounded-xl bg-marfil p-4 text-center">{error}</p>}
+        {error && (
+          <div className="mt-10 rounded-xl bg-marfil p-4 text-center">
+            <p>{error}</p>
+            <button type="button" className="boton-borde mt-3" onClick={cargar}>
+              Reintentar
+            </button>
+          </div>
+        )}
         {!catalogo && !error && <Cargando texto="Cargando el menú…" />}
         {porCategoria.map(({ categoria, productos }) => (
           <section

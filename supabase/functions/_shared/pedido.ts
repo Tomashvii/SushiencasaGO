@@ -32,7 +32,15 @@ export type Cupon = {
   incluye_domicilio: boolean
 }
 
-export class ErrorPedido extends Error {}
+export class ErrorPedido extends Error {
+  estado: number
+  constructor(mensaje: string, estado = 400) {
+    super(mensaje)
+    this.estado = estado
+  }
+}
+
+export const MAXIMO_LINEAS = 40
 
 export function calcularItems(
   solicitados: ItemSolicitado[],
@@ -40,11 +48,13 @@ export function calcularItems(
   adiciones: Map<string, AdicionPrecio>,
 ): ItemCalculado[] {
   if (!solicitados.length) throw new ErrorPedido('El carrito está vacío')
+  if (solicitados.length > MAXIMO_LINEAS) throw new ErrorPedido('El pedido tiene demasiados productos distintos')
   return solicitados.map((s) => {
     const producto = productos.get(s.producto_id)
     if (!producto) throw new ErrorPedido('Uno de los productos ya no está disponible')
     const cantidad = Math.floor(Number(s.cantidad))
     if (!(cantidad >= 1 && cantidad <= 50)) throw new ErrorPedido('Cantidad no válida')
+    if ((s.adiciones ?? []).length > 20) throw new ErrorPedido('Demasiadas adiciones en un producto')
     const extras = (s.adiciones ?? []).map((a) => {
       const adicion = adiciones.get(a.adicion_id)
       if (!adicion || !producto.adiciones_permitidas.includes(a.adicion_id)) {

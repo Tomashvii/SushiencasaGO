@@ -13,6 +13,7 @@ export default function Carrito() {
   const navegar = useNavigate()
   const { lineas, cliente, ubicacion, cupon, cambiarCantidad, quitar, setCliente, setUbicacion, setCupon, vaciar } = useCarrito()
   const [config, setConfig] = useState<ConfigDomicilio | null>(null)
+  const [errorConfig, setErrorConfig] = useState(false)
   const [cotizacion, setCotizacion] = useState<Cotizacion | null>(null)
   const [cotizando, setCotizando] = useState(false)
   const [errorCotizacion, setErrorCotizacion] = useState<string | null>(null)
@@ -27,22 +28,36 @@ export default function Carrito() {
   const items = useMemo(() => itemsParaServidor(lineas), [lineas])
   const caja = useMemo(() => (config ? cajaDeCobertura(config.cobertura) : null) ?? CAJA_NORTE_BOGOTA, [config])
 
-  useEffect(() => {
-    cargarConfig().then(setConfig).catch(() => undefined)
-  }, [])
+  const cargarMapa = () => {
+    setErrorConfig(false)
+    cargarConfig()
+      .then(setConfig)
+      .catch(() => setErrorConfig(true))
+  }
+  useEffect(cargarMapa, [])
 
-  // Recotiza cuando cambia el carrito, el pin o el cupón aplicado
+  // Recotiza cuando cambia el carrito, el pin o el cupón aplicado.
+  // Una respuesta vieja que llegue tarde no pisa la más reciente.
   useEffect(() => {
     if (!lineas.length) return
+    let vigente = true
     const t = setTimeout(() => {
       setCotizando(true)
       setErrorCotizacion(null)
       cotizar({ ...(ubicacion ?? {}), items, cupon: cupon || null })
-        .then(setCotizacion)
-        .catch((e: Error) => setErrorCotizacion(e.message))
-        .finally(() => setCotizando(false))
+        .then((c) => vigente && setCotizacion(c))
+        .catch((e: Error) => {
+          if (!vigente) return
+          setCotizacion(null)
+          setErrorCotizacion(e.message)
+        })
+        .finally(() => vigente && setCotizando(false))
     }, 400)
-    return () => clearTimeout(t)
+    return () => {
+      vigente = false
+      clearTimeout(t)
+      setCotizando(false)
+    }
   }, [items, ubicacion, cupon, lineas.length])
 
   const buscarEnMapa = async () => {
@@ -133,7 +148,8 @@ export default function Carrito() {
 
   const dom = cotizacion?.domicilio
   const fuera = cotizacion && ubicacion && !cotizacion.dentro_cobertura
-  const listo = !!(ubicacion && dom && !fuera && cliente.nombre.trim() && cliente.telefono.trim() && cliente.direccion.trim())
+  const cuponInvalido = !!(cotizacion?.cupon && !cotizacion.cupon.valido)
+  const listo = !!(ubicacion && dom && !fuera && !cuponInvalido && cliente.nombre.trim() && cliente.telefono.trim() && cliente.direccion.trim())
 
   return (
     <div className="min-h-dvh pb-10">
@@ -245,6 +261,14 @@ export default function Carrito() {
                 Usar mi ubicación
               </button>
             </div>
+            {errorConfig && (
+              <div className="tarjeta p-4 text-center text-sm">
+                No pudimos cargar el mapa.{' '}
+                <button type="button" className="underline underline-offset-2" onClick={cargarMapa}>
+                  Reintentar
+                </button>
+              </div>
+            )}
             {config && (
               <MapaPin
                 posicion={ubicacion}
@@ -363,6 +387,7 @@ export default function Carrito() {
           </div>
         </section>
 
+        {cuponInvalido && <p className="text-center text-sm text-coral-oscuro">Quita el cupón o usa uno válido para continuar.</p>}
         {errorEnvio && <p className="rounded-xl bg-coral/15 p-3 text-sm text-coral-oscuro">{errorEnvio}</p>}
 
         <button type="submit" className="boton-coral w-full py-4 text-base" disabled={!listo || enviando || cotizando}>

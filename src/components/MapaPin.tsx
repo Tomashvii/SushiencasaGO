@@ -1,6 +1,59 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { MapContainer, Marker, Polygon, TileLayer, useMap, useMapEvents } from 'react-leaflet'
 import L from 'leaflet'
+import '@maplibre/maplibre-gl-leaflet'
+import 'maplibre-gl/dist/maplibre-gl.css'
+
+/**
+ * Mapa base de OpenFreeMap: gratuito, sin llave y permite uso comercial.
+ * Los tiles de tile.openstreetmap.org no sirven para una app comercial: la OSMF los
+ * bloquea sin aviso con uso sostenido y en su lugar devuelve imágenes con texto de bloqueo.
+ */
+const ESTILO_OPENFREEMAP = 'https://tiles.openfreemap.org/styles/liberty'
+const ATRIBUCION =
+  '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> Datos de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'
+
+function soportaWebGL(): boolean {
+  try {
+    const canvas = document.createElement('canvas')
+    return !!(canvas.getContext('webgl2') || canvas.getContext('webgl'))
+  } catch {
+    return false
+  }
+}
+
+/** Capa vectorial con MapLibre; si el navegador no tiene WebGL o el estilo falla, usa tiles raster de OSM. */
+function CapaBase() {
+  const mapa = useMap()
+  const [respaldo, setRespaldo] = useState(() => !soportaWebGL())
+  useEffect(() => {
+    if (respaldo) return
+    // El plugin pasa esta atribución al control de Leaflet (MapLibre no dibuja la suya).
+    const capa = L.maplibreGL({ style: ESTILO_OPENFREEMAP, attributionControl: { customAttribution: ATRIBUCION } })
+    capa.addTo(mapa)
+    const gl = capa.getMaplibreMap()
+    const alFallar = (e: { error?: { status?: number; message?: string } }) => {
+      // Solo un fallo del estilo deja el mapa en blanco; un tile suelto que falle no amerita cambiar.
+      if (!gl.isStyleLoaded() && !gl.loaded()) {
+        console.warn('OpenFreeMap no respondió, se usa el respaldo raster', e.error?.message)
+        setRespaldo(true)
+      }
+    }
+    gl.on('error', alFallar)
+    return () => {
+      gl.off('error', alFallar)
+      capa.remove()
+    }
+  }, [mapa, respaldo])
+  if (!respaldo) return null
+  return (
+    <TileLayer
+      attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+      url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+      maxZoom={19}
+    />
+  )
+}
 
 const icono = L.divIcon({
   className: '',
@@ -59,11 +112,7 @@ export default function MapaPin({
   return (
     <div className={`overflow-hidden rounded-2xl ring-1 ring-carbon/20 ${alto}`}>
       <MapContainer center={[centroInicial.lat, centroInicial.lng]} zoom={13} className="h-full w-full" scrollWheelZoom={false}>
-        <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-          url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-          maxZoom={19}
-        />
+        <CapaBase />
         {anillos.map((a, i) => (
           <Polygon key={i} positions={a} pathOptions={{ color: '#1A1A1A', weight: 1.5, fillColor: '#FF5733', fillOpacity: 0.08 }} />
         ))}

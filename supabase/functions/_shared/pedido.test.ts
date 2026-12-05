@@ -33,6 +33,15 @@ describe('calcularItems', () => {
     expect(() => calcularItems([{ producto_id: 'nada', cantidad: 1 }], productos, adiciones)).toThrow(ErrorPedido)
     expect(() => calcularItems([], productos, adiciones)).toThrow(ErrorPedido)
   })
+  it('limita el tamaño del pedido para evitar abusos', () => {
+    const muchas = Array.from({ length: 41 }, () => ({ producto_id: 'agua', cantidad: 1 }))
+    expect(() => calcularItems(muchas, productos, adiciones)).toThrow(ErrorPedido)
+    expect(() => calcularItems([{ producto_id: 'agua', cantidad: 51 }], productos, adiciones)).toThrow(ErrorPedido)
+  })
+  it('los errores de validación responden 400 por defecto', () => {
+    expect(new ErrorPedido('x').estado).toBe(400)
+    expect(new ErrorPedido('x', 429).estado).toBe(429)
+  })
 })
 
 describe('cupones', () => {

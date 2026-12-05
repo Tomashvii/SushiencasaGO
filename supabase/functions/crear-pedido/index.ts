@@ -1,5 +1,5 @@
 // POST { cliente, lat, lng, items, cupon } → recalcula todo, guarda el pedido y devuelve el enlace de WhatsApp.
-import { clienteServicio, cors, cotizar, ErrorPedido, json, manejarError } from '../_shared/servidor.ts'
+import { clienteServicio, cors, cotizar, ErrorPedido, ipDe, json, limitar, manejarError } from '../_shared/servidor.ts'
 import { enlaceWhatsApp, mensajeWhatsApp } from '../_shared/pedido.ts'
 
 type Cliente = { nombre?: string; telefono?: string; direccion?: string; direccion_detalle?: string; observaciones?: string }
@@ -14,6 +14,8 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
   if (req.method !== 'POST') return json({ error: 'Método no permitido' }, 405)
   try {
+    const db = clienteServicio()
+    await limitar(db, `pedido:${ipDe(req)}`, 6, 600)
     const entrada = await req.json()
     const cliente: Cliente = entrada.cliente ?? {}
     const nombre = texto(cliente.nombre, 2, 80, 'tu nombre')
@@ -24,7 +26,7 @@ Deno.serve(async (req) => {
     const observaciones = typeof cliente.observaciones === 'string' ? cliente.observaciones.trim().slice(0, 500) || null : null
     if (entrada.lat === undefined || entrada.lng === undefined) throw new ErrorPedido('Marca tu dirección en el mapa')
 
-    const db = clienteServicio()
+    await limitar(db, `pedido-tel:${telefono.replace(/\D/g, '')}`, 4, 600)
     const c = await cotizar(db, entrada)
     if (!c.dentro_cobertura || !c.domicilio) throw new ErrorPedido('Tu dirección está fuera de nuestra zona de cobertura')
     if (!c.items.length) throw new ErrorPedido('El carrito está vacío')
@@ -34,6 +36,11 @@ Deno.serve(async (req) => {
       const { data: usado, error } = await db.rpc('usar_cupon', { p_codigo: c.cupon.codigo })
       if (error) throw error
       if (!usado) throw new ErrorPedido('El cupón ya alcanzó su límite de usos')
+    }
+
+    const cuponUsado = c.cupon?.valido ? c.cupon.codigo : null
+    const devolverCupon = async () => {
+      if (cuponUsado) await db.rpc('devolver_cupon', { p_codigo: cuponUsado })
     }
 
     const { data: pedido, error: errorPedido } = await db
@@ -61,7 +68,10 @@ Deno.serve(async (req) => {
       })
       .select('id, numero')
       .single()
-    if (errorPedido) throw errorPedido
+    if (errorPedido) {
+      await devolverCupon()
+      throw errorPedido
+    }
 
     try {
     for (const item of c.items) {
@@ -96,6 +106,7 @@ Deno.serve(async (req) => {
     } catch (e) {
       // Sin transacción entre llamadas: si falla un ítem se borra el pedido (los ítems caen en cascada).
       await db.from('pedidos').delete().eq('id', pedido.id)
+      await devolverCupon()
       throw e
     }
 

@@ -104,28 +104,34 @@ export default function Tarifas() {
       if (i > 0 && ordenados[i - 1].km_hasta !== null && Number(ordenados[i - 1].km_hasta) > r.km_desde)
         return avisar('rangos', `Los rangos ${i} y ${i + 1} se superponen.`)
     }
+    if (!ordenados.length) return avisar('rangos', 'Debe haber al menos un rango: sin rangos no se puede cotizar el domicilio.')
+    // Primero se guarda lo nuevo y solo después se borra lo que se quitó: si algo falla, nunca quedan las tarifas vacías.
     const { data: actuales } = await supabase.from('tarifa_rangos').select('id')
     const conservar = new Set(rangos.filter((r) => r.id).map((r) => r.id))
     const borrar = (actuales ?? []).map((r) => r.id).filter((id) => !conservar.has(id))
-    if (borrar.length) await supabase.from('tarifa_rangos').delete().in('id', borrar)
     const existentes = rangos.filter((r) => r.id)
     const nuevos = rangos.filter((r) => !r.id).map(({ id: _id, ...r }) => r)
     const e1 = existentes.length ? (await supabase.from('tarifa_rangos').upsert(existentes)).error : null
-    const e2 = nuevos.length ? (await supabase.from('tarifa_rangos').insert(nuevos)).error : null
-    avisar('rangos', e1 || e2 ? `Error: ${(e1 || e2)!.message}` : 'Guardado')
+    const e2 = !e1 && nuevos.length ? (await supabase.from('tarifa_rangos').insert(nuevos)).error : null
+    const e3 = !e1 && !e2 && borrar.length ? (await supabase.from('tarifa_rangos').delete().in('id', borrar)).error : null
+    const error = e1 || e2 || e3
+    avisar('rangos', error ? `Error: ${error.message}` : 'Guardado')
     cargar()
   }
 
   const guardarFranjas = async () => {
+    const invalida = franjas.find((f) => !f.dias.length && !f.incluye_festivos)
+    if (invalida) return avisar('franjas', `La franja "${invalida.nombre || 'sin nombre'}" no tiene días.`)
     const { data: actuales } = await supabase.from('tarifa_franjas').select('id')
     const conservar = new Set(franjas.filter((f) => f.id).map((f) => f.id))
     const borrar = (actuales ?? []).map((f) => f.id).filter((id) => !conservar.has(id))
-    if (borrar.length) await supabase.from('tarifa_franjas').delete().in('id', borrar)
     const existentes = franjas.filter((f) => f.id)
     const nuevas = franjas.filter((f) => !f.id).map(({ id: _id, ...f }) => f)
     const e1 = existentes.length ? (await supabase.from('tarifa_franjas').upsert(existentes)).error : null
-    const e2 = nuevas.length ? (await supabase.from('tarifa_franjas').insert(nuevas)).error : null
-    avisar('franjas', e1 || e2 ? `Error: ${(e1 || e2)!.message}` : 'Guardado')
+    const e2 = !e1 && nuevas.length ? (await supabase.from('tarifa_franjas').insert(nuevas)).error : null
+    const e3 = !e1 && !e2 && borrar.length ? (await supabase.from('tarifa_franjas').delete().in('id', borrar)).error : null
+    const error = e1 || e2 || e3
+    avisar('franjas', error ? `Error: ${error.message}` : 'Guardado')
     cargar()
   }
 

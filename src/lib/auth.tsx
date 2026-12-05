@@ -21,22 +21,30 @@ export function ProveedorAuth({ children }: { children: ReactNode }) {
     return () => data.subscription.unsubscribe()
   }, [])
 
+  // Depende del id del usuario, no del objeto de sesión: Supabase renueva el token cada hora
+  // y, si se recargara el perfil, la tablet de cocina se desmontaría y perdería el sonido.
+  const usuarioId = sesion?.user.id ?? null
   useEffect(() => {
-    if (!sesion) {
+    if (!usuarioId) {
       setPerfil(null)
       return
     }
+    let vigente = true
     setCargando(true)
     supabase
       .from('perfiles')
       .select('rol, nombre')
-      .eq('id', sesion.user.id)
+      .eq('id', usuarioId)
       .maybeSingle()
       .then(({ data }) => {
+        if (!vigente) return
         setPerfil(data as { rol: Rol; nombre: string } | null)
         setCargando(false)
       })
-  }, [sesion])
+    return () => {
+      vigente = false
+    }
+  }, [usuarioId])
 
   const salir = async () => {
     await supabase.auth.signOut()

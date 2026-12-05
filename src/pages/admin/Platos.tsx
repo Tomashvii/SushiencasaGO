@@ -176,7 +176,7 @@ export default function Platos() {
                   {editando.foto_url && <img src={editando.foto_url} alt="" className="h-16 w-16 rounded-lg object-cover" />}
                   <input
                     type="file"
-                    accept="image/*"
+                    accept="image/jpeg,image/png,image/webp,image/avif"
                     onChange={async (e) => {
                       const f = e.target.files?.[0]
                       if (!f) return

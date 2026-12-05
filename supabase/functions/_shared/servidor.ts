@@ -40,6 +40,22 @@ export function clienteServicio(): SupabaseClient {
   })
 }
 
+/** IP del cliente según el proxy de Supabase. */
+export function ipDe(req: Request): string {
+  return (req.headers.get('x-forwarded-for') ?? '').split(',')[0].trim() || req.headers.get('cf-connecting-ip') || 'desconocida'
+}
+
+/** Lanza ErrorPedido si la clave superó su cupo (máximo de solicitudes por ventana de segundos). */
+export async function limitar(db: SupabaseClient, clave: string, maximo: number, segundos: number): Promise<void> {
+  const { data, error } = await db.rpc('permitir_solicitud', { p_clave: clave, p_maximo: maximo, p_segundos: segundos })
+  if (error) {
+    // Si el control falla no se bloquea la venta; queda en el registro.
+    console.error('limite de solicitudes no disponible', error)
+    return
+  }
+  if (data === false) throw new ErrorPedido('Hiciste demasiadas solicitudes seguidas. Espera un momento e intenta de nuevo.', 429)
+}
+
 export type ConfigCompleta = ConfigDomicilio & { nombre_negocio: string; whatsapp_numero: string }
 
 export async function cargarTarifas(db: SupabaseClient) {
@@ -190,7 +206,8 @@ export async function cotizar(
 }
 
 export function manejarError(e: unknown): Response {
-  if (e instanceof ErrorPedido) return json({ error: e.message }, 400)
+  if (e instanceof ErrorPedido) return json({ error: e.message }, e.estado)
+  if (e instanceof SyntaxError) return json({ error: 'Solicitud no válida' }, 400)
   console.error(e)
   return json({ error: 'No pudimos procesar la solicitud. Intenta de nuevo en un momento.' }, 500)
 }
