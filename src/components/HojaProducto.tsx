@@ -147,7 +147,7 @@ export default function HojaProducto({ producto, adiciones, onCerrar }: { produc
         <div className="flex items-center gap-3 border-t border-carbon/10 bg-crema px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
           <Contador etiqueta="Cantidad" valor={cantidad} min={1} onCambio={setCantidad} />
           <button type="button" className="boton-coral flex-1" onClick={confirmar}>
-            Agregar al pedido · {pesos(unitario * cantidad)}
+            Agregar · {pesos(unitario * cantidad)}
           </button>
         </div>
       </div>

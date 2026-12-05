@@ -1,0 +1,13 @@
+{
+  "name": "Sushi en Casa GO",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:22",
+  "postCreateCommand": "npm ci",
+  "forwardPorts": [5173, 4173],
+  "portsAttributes": {
+    "5173": { "label": "App (dev)", "onAutoForward": "openBrowser" },
+    "4173": { "label": "App (preview)" }
+  },
+  "customizations": {
+    "vscode": { "extensions": ["bradlc.vscode-tailwindcss", "denoland.vscode-deno"] }
+  }
+}

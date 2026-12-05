@@ -72,8 +72,9 @@ select id, 'Cocina', 'cocina' from auth.users where email = 'cocina@ejemplo.com'
 
 ### 3. Frontend
 
+`.env.development` y `.env.production` ya apuntan al proyecto de Supabase del negocio, así que no hay que configurar nada. Para usar otro proyecto, copia `.env.example` a `.env.local`.
+
 ```bash
-cp .env.example .env    # URL y llave publicable del proyecto
 npm install
 npm run dev             # http://localhost:5173
 npm test                # pruebas de tarifas, cupones, totales y direcciones
@@ -81,6 +82,19 @@ npm run build           # genera dist/ para publicar
 ```
 
 `dist/` es un sitio estático: sirve en Cloudflare Pages, Netlify o el hosting del dominio actual del negocio. Configura la regla de SPA para que todas las rutas devuelvan `index.html` (`public/_redirects` ya la trae para Cloudflare Pages y Netlify).
+
+### Revisar en GitHub Codespaces
+
+1. En GitHub: **Code → Codespaces → Create codespace on main**. El contenedor instala las dependencias solo (`npm ci`).
+2. En la terminal del Codespace:
+
+```bash
+npm run dev
+```
+
+3. Se abre la pestaña **Ports**: abre el puerto **5173** (o el aviso "Open in Browser"). Rutas: `/` menú, `/carrito`, `/cocina`, `/admin`.
+4. Para probar la versión compilada (incluye la PWA): `npm run build && npm run preview` y abre el puerto **4173**.
+5. Pruebas: `npm test`.
 
 ### 4. Tablet de cocina
 

@@ -31,6 +31,9 @@ export default defineConfig({
       },
     }),
   ],
+  // Codespaces abre la app en *.app.github.dev: Vite debe aceptar ese host.
+  server: { host: true, allowedHosts: ['.app.github.dev'] },
+  preview: { host: true, allowedHosts: ['.app.github.dev'] },
   test: {
     include: ['src/**/*.test.ts', 'supabase/functions/_shared/**/*.test.ts'],
   },
