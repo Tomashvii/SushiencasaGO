@@ -114,30 +114,66 @@ export type DatosMensaje = {
   nombre_negocio: string
 }
 
-/** Mensaje que se abre en WhatsApp (formato del punto 4 de la cotización + detalle del pedido). */
+/** Emoji para cada plato según su nombre, para que el mensaje se lea de un vistazo. */
+export function emojiDePlato(nombre: string): string {
+  const n = nombre.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  if (/tempura|langostino|camaron|\bebi\b|furai|panko/.test(n)) return '🍤'
+  if (/combo|bandeja|box|para \d|personas/.test(n)) return '🍱'
+  if (/ceviche/.test(n)) return '🐟'
+  if (/poke|bowl|arroz|yakimeshi/.test(n)) return '🍚'
+  if (/gyoza|dumpling/.test(n)) return '🥟'
+  if (/cerveza|coron|club colombia|aguila/.test(n)) return '🍺'
+  if (/limonada|jugo|soda|gaseosa|\bagua\b|\bte\b|bebida|coca|cola/.test(n)) return '🥤'
+  if (/edamame|spring|entrada/.test(n)) return '🥢'
+  if (/nigiri|sashimi/.test(n)) return '🍙'
+  return '🍣'
+}
+
+/**
+ * Mensaje que el cliente envía al negocio por WhatsApp.
+ * Usa *negritas* de WhatsApp y termina con los pasos para confirmar el pedido.
+ */
 export function mensajeWhatsApp(d: DatosMensaje): string {
-  const lineas = d.items.map((i) => {
+  const lineas = d.items.flatMap((i) => {
     const extras = i.adiciones
       .map((a) => (a.tipo === 'extra' && a.cantidad > 1 ? `${a.cantidad}× ${a.nombre}` : a.nombre))
       .join(', ')
-    return `• ${i.cantidad} × ${i.nombre}${extras ? ` (${extras})` : ''}${i.nota ? ` — ${i.nota}` : ''}: ${formatoPesos(i.subtotal)}`
+    return [
+      `${emojiDePlato(i.nombre)} ${i.cantidad} × *${i.nombre}* — ${formatoPesos(i.subtotal)}`,
+      ...(extras ? [`      ↳ ${extras}`] : []),
+      ...(i.nota ? [`      ✏️ ${i.nota}`] : []),
+    ]
   })
   const direccion = d.direccion_detalle ? `${d.direccion} (${d.direccion_detalle})` : d.direccion
+  const negocio = d.nombre_negocio.toUpperCase()
   return [
-    `Hola ${d.cliente_nombre}, confirmamos tu pedido #${d.numero} ✅`,
-    `🛵 Dirección de entrega: ${direccion}`,
-    `⏰ Tiempo estimado: ${d.tiempo_estimado_min} minutos`,
+    `🍣🥢 *${negocio}* 🥢🍣`,
     '',
+    `¡Hola! Soy *${d.cliente_nombre}* y quiero confirmar mi pedido *#${d.numero}* 🙌`,
+    '',
+    '🍱 *MI PEDIDO*',
     ...lineas,
     '',
+    '🧾 *RESUMEN*',
     `Subtotal: ${formatoPesos(d.subtotal)}`,
-    ...(d.descuento > 0 ? [`Descuento${d.cupon_codigo ? ` (${d.cupon_codigo})` : ''}: -${formatoPesos(d.descuento)}`] : []),
-    `Domicilio${d.franja !== 'Normal' ? ` (${d.franja})` : ''}: ${formatoPesos(d.domicilio)}`,
-    `Total: ${formatoPesos(d.total)}`,
-    ...(d.observaciones ? ['', `📝 Observaciones: ${d.observaciones}`] : []),
-    `📞 Teléfono: ${d.cliente_telefono}`,
+    ...(d.descuento > 0 ? [`🎟️ Descuento${d.cupon_codigo ? ` (${d.cupon_codigo})` : ''}: -${formatoPesos(d.descuento)}`] : []),
+    `🛵 Domicilio${d.franja !== 'Normal' ? ` (${d.franja})` : ''}: ${formatoPesos(d.domicilio)}`,
+    `💰 *TOTAL A PAGAR: ${formatoPesos(d.total)}*`,
     '',
-    `¡Gracias por tu compra! ${d.nombre_negocio}`,
+    '📍 *ENTREGA*',
+    `Dirección: ${direccion}`,
+    `Teléfono: ${d.cliente_telefono}`,
+    `Tiempo estimado: ${d.tiempo_estimado_min} min después de confirmar ⏱️`,
+    ...(d.observaciones ? [`📝 Observaciones: ${d.observaciones}`] : []),
+    '',
+    '✅ *¿QUÉ SIGUE?*',
+    '1️⃣ Envía este mensaje tal como está (toca el botón Enviar ➤).',
+    '2️⃣ Te respondemos por este chat para confirmar tu pedido y darte los datos de pago.',
+    '3️⃣ Haz el pago y mándanos aquí la foto del comprobante 📸.',
+    '4️⃣ ¡Listo! Preparamos tu sushi 🍣 y te avisamos cuando el domiciliario vaya en camino 🛵.',
+    '',
+    `Gracias por elegir ${d.nombre_negocio} 🧡`,
+    '_Aprende · Prepara · Disfruta_',
   ].join('\n')
 }
 

@@ -28,7 +28,7 @@ export function cajaDeCobertura(cobertura: unknown): Caja | null {
   return { sur: Math.min(...lats) - margen, oeste: Math.min(...lngs) - margen, norte: Math.max(...lats) + margen, este: Math.max(...lngs) + margen }
 }
 
-async function buscarEsquina(texto: string, caja: Caja, senal?: AbortSignal): Promise<ResultadoUbicacion | null> {
+export async function buscarEsquina(texto: string, caja: Caja, senal?: AbortSignal): Promise<ResultadoUbicacion | null> {
   const dir = leerDireccion(texto)
   if (!dir) return null
   const b = `${caja.sur},${caja.oeste},${caja.norte},${caja.este}`
@@ -68,6 +68,59 @@ async function buscarTexto(texto: string, caja: Caja, senal?: AbortSignal): Prom
   const p = f.properties ?? {}
   const etiqueta = [p.name, p.street, p.housenumber, p.district || p.locality].filter(Boolean).join(', ')
   return { lat, lng, precision: 'aproximada', etiqueta }
+}
+
+export type Sugerencia = { id: string; lat: number; lng: number; titulo: string; detalle: string }
+
+type PropiedadesPhoton = {
+  osm_id?: number
+  osm_type?: string
+  name?: string
+  street?: string
+  housenumber?: string
+  district?: string
+  locality?: string
+  city?: string
+}
+
+/** Arma el texto de una sugerencia de Photon: "Unicentro" · "Avenida Carrera 15, Usaquén". */
+export function textoSugerencia(p: PropiedadesPhoton): { titulo: string; detalle: string } | null {
+  const calle = [p.street, p.housenumber].filter(Boolean).join(' # ')
+  const zona = p.district || p.locality || ''
+  const titulo = p.name || calle
+  if (!titulo) return null
+  const detalle = [p.name ? calle : '', zona, p.city && p.city !== zona ? p.city : ''].filter(Boolean).join(', ')
+  return { titulo, detalle }
+}
+
+/** Sugerencias para autocompletar mientras el cliente escribe (Photon, dentro de la zona de cobertura). */
+export async function sugerirDirecciones(texto: string, caja: Caja = CAJA_NORTE_BOGOTA, senal?: AbortSignal): Promise<Sugerencia[]> {
+  const limpio = texto.trim()
+  if (limpio.length < 3) return []
+  const params = new URLSearchParams({
+    q: `${limpio}, Bogotá`,
+    limit: '6',
+    lang: 'es',
+    lat: String((caja.sur + caja.norte) / 2),
+    lon: String((caja.oeste + caja.este) / 2),
+    bbox: `${caja.oeste},${caja.sur},${caja.este},${caja.norte}`,
+  })
+  const resp = await fetch(`${PHOTON}?${params}`, { signal: senal })
+  if (!resp.ok) return []
+  const datos = await resp.json()
+  const vistas = new Set<string>()
+  const salida: Sugerencia[] = []
+  for (const f of datos?.features ?? []) {
+    const t = textoSugerencia(f.properties ?? {})
+    const [lng, lat] = f.geometry?.coordinates ?? []
+    if (!t || typeof lat !== 'number' || typeof lng !== 'number') continue
+    const clave = `${t.titulo}|${t.detalle}`.toLowerCase()
+    if (vistas.has(clave)) continue
+    vistas.add(clave)
+    salida.push({ id: `${f.properties?.osm_type ?? ''}${f.properties?.osm_id ?? salida.length}`, lat, lng, ...t })
+    if (salida.length === 5) break
+  }
+  return salida
 }
 
 export async function ubicarDireccion(texto: string, caja: Caja = CAJA_NORTE_BOGOTA, senal?: AbortSignal): Promise<ResultadoUbicacion | null> {

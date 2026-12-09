@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import Encabezado from '../components/Encabezado'
 import Contador from '../components/Contador'
@@ -6,7 +6,8 @@ import MapaPin from '../components/MapaPin'
 import { cargarConfig, cotizar, crearPedido } from '../lib/api'
 import { itemsParaServidor, precioUnitario, useCarrito } from '../lib/carrito'
 import { pesos } from '../lib/formato'
-import { cajaDeCobertura, CAJA_NORTE_BOGOTA, ubicarDireccion } from '../lib/geocodificar'
+import { cajaDeCobertura, CAJA_NORTE_BOGOTA, type ResultadoUbicacion } from '../lib/geocodificar'
+import CampoDireccion from '../components/CampoDireccion'
 import type { ConfigDomicilio, Cotizacion } from '../lib/tipos'
 
 export default function Carrito() {
@@ -22,7 +23,6 @@ export default function Carrito() {
   const [cuponEscrito, setCuponEscrito] = useState(cupon)
   const [enviando, setEnviando] = useState(false)
   const [errorEnvio, setErrorEnvio] = useState<string | null>(null)
-  const busqueda = useRef<AbortController | null>(null)
 
   const subtotalLocal = lineas.reduce((t, l) => t + precioUnitario(l) * l.cantidad, 0)
   const items = useMemo(() => itemsParaServidor(lineas), [lineas])
@@ -60,29 +60,16 @@ export default function Carrito() {
     }
   }, [items, ubicacion, cupon, lineas.length])
 
-  const buscarEnMapa = async () => {
-    busqueda.current?.abort()
-    const control = new AbortController()
-    busqueda.current = control
-    setBuscando(true)
-    setAvisoUbicacion(null)
-    try {
-      const r = await ubicarDireccion(cliente.direccion, caja, control.signal)
-      if (r) {
-        setUbicacion({ lat: r.lat, lng: r.lng })
-        setAvisoUbicacion(
-          r.precision === 'esquina'
-            ? `Ubicamos la esquina de ${r.etiqueta}. Arrastra el pin hasta tu puerta si hace falta.`
-            : 'Ubicación aproximada. Arrastra el pin hasta tu puerta.',
-        )
-      } else {
-        setAvisoUbicacion('No encontramos esa dirección. Toca el mapa o arrastra el pin hasta tu puerta.')
-        if (!ubicacion && config) setUbicacion({ lat: config.origen_lat, lng: config.origen_lng })
-      }
-    } catch {
-      /* búsqueda cancelada */
-    } finally {
-      setBuscando(false)
+  const alUbicar = (r: ResultadoUbicacion | null) => {
+    if (r) {
+      setUbicacion({ lat: r.lat, lng: r.lng })
+      setAvisoUbicacion(
+        r.precision === 'esquina'
+          ? `Ubicamos la esquina de ${r.etiqueta}. Arrastra el pin hasta tu puerta si hace falta.`
+          : `Ubicación aproximada (${r.etiqueta}). Arrastra el pin hasta tu puerta.`,
+      )
+    } else {
+      setAvisoUbicacion('No encontramos esa dirección en el mapa. Toca el mapa o arrastra el pin hasta tu puerta.')
     }
   }
 
@@ -222,28 +209,13 @@ export default function Carrito() {
             <label className="etiqueta" htmlFor="direccion">
               Dirección de entrega
             </label>
-            <div className="flex gap-2">
-              <input
-                id="direccion"
-                className="campo"
-                autoComplete="street-address"
-                required
-                maxLength={200}
-                placeholder="Ej.: Ak 7 #155c 20"
-                value={cliente.direccion}
-                onChange={(e) => setCliente({ direccion: e.target.value })}
-                onBlur={() => !ubicacion && cliente.direccion.trim().length > 5 && buscarEnMapa()}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault()
-                    buscarEnMapa()
-                  }
-                }}
-              />
-              <button type="button" className="boton-borde shrink-0 px-4" onClick={buscarEnMapa} disabled={buscando || cliente.direccion.trim().length < 4}>
-                Buscar
-              </button>
-            </div>
+            <CampoDireccion
+              valor={cliente.direccion}
+              caja={caja}
+              onCambio={(direccion) => setCliente({ direccion })}
+              onUbicar={alUbicar}
+              onBuscando={setBuscando}
+            />
             <input
               className="campo mt-2"
               placeholder="Torre, apartamento, conjunto (opcional)"
@@ -281,7 +253,7 @@ export default function Carrito() {
               />
             )}
             <p className="mt-2 text-xs font-light text-tinta" aria-live="polite">
-              {buscando ? 'Buscando…' : avisoUbicacion ?? (ubicacion ? 'Arrastra el pin si no está en tu puerta.' : 'Busca tu dirección o toca el mapa para poner el pin.')}
+              {buscando ? 'Buscando tu dirección en el mapa…' : avisoUbicacion ?? (ubicacion ? 'Arrastra el pin si no está en tu puerta.' : 'Escribe tu dirección y el mapa la ubica solo, o toca el mapa para poner el pin.')}
             </p>
           </div>
 

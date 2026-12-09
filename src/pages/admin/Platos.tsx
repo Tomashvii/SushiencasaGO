@@ -114,10 +114,11 @@ export default function Platos() {
                 <div key={p.id} className={`flex items-center gap-3 p-3 ${p.visible ? '' : 'opacity-60'}`}>
                   {p.foto_url ? <img src={p.foto_url} alt="" className="h-14 w-14 rounded-lg object-cover" /> : <div className="h-14 w-14 rounded-lg bg-papel" />}
                   <div className="min-w-0 flex-1">
-                    <p className="font-medium">{p.nombre}</p>
-                    <p className="truncate text-xs text-tinta">{p.descripcion}</p>
+                    <p className="break-words font-medium leading-tight">{p.nombre}</p>
+                    <p className="text-sm font-semibold sm:hidden">{pesos(p.precio)}</p>
+                    <p className="hidden truncate text-xs text-tinta sm:block">{p.descripcion}</p>
                   </div>
-                  <span className="w-24 text-right font-semibold">{pesos(p.precio)}</span>
+                  <span className="hidden w-24 text-right font-semibold sm:block">{pesos(p.precio)}</span>
                   <label className="flex items-center gap-1 text-xs">
                     <input type="checkbox" className="accent-coral" checked={p.visible} onChange={() => alternarVisible(p)} />
                     Visible

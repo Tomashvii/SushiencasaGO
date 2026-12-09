@@ -66,7 +66,7 @@ export default function Cupones() {
         </button>
       </div>
       <div className="overflow-x-auto rounded-2xl bg-marfil ring-1 ring-carbon/10">
-        <table className="w-full text-sm">
+        <table className="w-full min-w-[640px] text-sm">
           <thead className="text-left text-xs uppercase tracking-wider text-tinta">
             <tr>
               <th className="p-3">Código</th>

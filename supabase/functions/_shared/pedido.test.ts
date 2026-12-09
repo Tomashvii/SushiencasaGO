@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calcularDescuento, calcularItems, enlaceWhatsApp, ErrorPedido, formatoPesos, mensajeWhatsApp, motivoCuponInvalido, type Cupon } from './pedido.ts'
+import { calcularDescuento, calcularItems, emojiDePlato, enlaceWhatsApp, ErrorPedido, formatoPesos, mensajeWhatsApp, motivoCuponInvalido, type Cupon } from './pedido.ts'
 
 const productos = new Map([
   ['dragon', { id: 'dragon', nombre: 'Dragón Roll', precio: 27000, adiciones_permitidas: ['gyozas', 'soya', 'dinamita'] }],
@@ -70,11 +70,27 @@ describe('WhatsApp', () => {
       observaciones: null, items, subtotal: 43000, descuento: 0, cupon_codigo: null, domicilio: 2000, franja: 'Normal', total: 45000,
       tiempo_estimado_min: 30, nombre_negocio: 'Sushi en Casa',
     })
-    expect(texto).toContain('Hola Angela Mendez, confirmamos tu pedido #3533 ✅')
-    expect(texto).toContain('Total: $45.000')
+    expect(texto).toContain('¡Hola! Soy *Angela Mendez* y quiero confirmar mi pedido *#3533*')
+    expect(texto).toContain('*TOTAL A PAGAR: $45.000*')
+    expect(texto).toContain('✅ *¿QUÉ SIGUE?*')
+    expect(texto).toContain('1️⃣ Envía este mensaje')
     expect(texto).toContain('Gyozas (4u)')
     const url = enlaceWhatsApp('+57 318 585 2545', texto)
     expect(url.startsWith('https://wa.me/573185852545?text=')).toBe(true)
+  })
+  it('elige un emoji según el plato', () => {
+    expect(emojiDePlato('Ebi Furai Roll')).toBe('🍤')
+    expect(emojiDePlato('Combo para 2')).toBe('🍱')
+    expect(emojiDePlato('Dragon Roll')).toBe('🍣')
+    expect(emojiDePlato('Limonada de coco')).toBe('🥤')
+    expect(emojiDePlato('Agua')).toBe('🥤')
+    expect(emojiDePlato('Té Hatsu')).toBe('🥤')
+    expect(emojiDePlato('Aguacatado Roll')).toBe('🍣')
+    expect(emojiDePlato('Coronita')).toBe('🍺')
+    expect(emojiDePlato('Al Panko')).toBe('🍤')
+    expect(emojiDePlato('Combo Familiar')).toBe('🍱')
+    expect(emojiDePlato('Edamame')).toBe('🥢')
+    expect(emojiDePlato('Poke Acevichado')).toBe('🍚')
   })
   it('formatea pesos colombianos con punto de miles', () => {
     expect(formatoPesos(1234567)).toBe('$1.234.567')

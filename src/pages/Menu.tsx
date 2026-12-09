@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import Encabezado from '../components/Encabezado'
-import TarjetaProducto from '../components/TarjetaProducto'
+import SeccionCatalogo from '../components/SeccionCatalogo'
 import HojaProducto from '../components/HojaProducto'
 import Cargando from '../components/Cargando'
 import { cargarCatalogo, type Catalogo } from '../lib/api'
@@ -9,12 +9,32 @@ import { precioUnitario, useCarrito } from '../lib/carrito'
 import { pesos } from '../lib/formato'
 import type { Producto } from '../lib/tipos'
 
+const CLAVE_ABIERTAS = 'menu-secciones-abiertas'
+
 export default function Menu() {
   const [catalogo, setCatalogo] = useState<Catalogo | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [abierto, setAbierto] = useState<Producto | null>(null)
   const [activa, setActiva] = useState<string | null>(null)
   const secciones = useRef<Record<string, HTMLElement | null>>({})
+  // Secciones desplegadas; se recuerdan en la sesión para que al volver del carrito sigan igual.
+  const [abiertas, setAbiertas] = useState<Set<string>>(() => {
+    try {
+      return new Set(JSON.parse(sessionStorage.getItem(CLAVE_ABIERTAS) ?? '[]') as string[])
+    } catch {
+      return new Set()
+    }
+  })
+  useEffect(() => {
+    sessionStorage.setItem(CLAVE_ABIERTAS, JSON.stringify([...abiertas]))
+  }, [abiertas])
+  const alternar = (slug: string) =>
+    setAbiertas((a) => {
+      const n = new Set(a)
+      if (n.has(slug)) n.delete(slug)
+      else n.add(slug)
+      return n
+    })
   const lineas = useCarrito((s) => s.lineas)
   const unidades = lineas.reduce((t, l) => t + l.cantidad, 0)
   const total = lineas.reduce((t, l) => t + precioUnitario(l) * l.cantidad, 0)
@@ -48,9 +68,12 @@ export default function Menu() {
     return () => obs.disconnect()
   }, [porCategoria])
 
+  // Tocar una categoría arriba la despliega y lleva hasta ella.
   const irA = (slug: string) => {
-    secciones.current[slug]?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    setAbiertas((a) => (a.has(slug) ? a : new Set(a).add(slug)))
+    requestAnimationFrame(() => secciones.current[slug]?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
   }
+  const todasAbiertas = porCategoria.length > 0 && porCategoria.every((g) => abiertas.has(g.categoria.slug))
 
   return (
     <div className="min-h-dvh pb-28">
@@ -91,25 +114,29 @@ export default function Menu() {
           </div>
         )}
         {!catalogo && !error && <Cargando texto="Cargando el menú…" />}
+        {porCategoria.length > 0 && (
+          <div className="flex justify-end pt-4">
+            <button
+              type="button"
+              className="text-sm underline underline-offset-4"
+              onClick={() => setAbiertas(todasAbiertas ? new Set() : new Set(porCategoria.map((g) => g.categoria.slug)))}
+            >
+              {todasAbiertas ? 'Ocultar todas las secciones' : 'Ver todo el menú'}
+            </button>
+          </div>
+        )}
         {porCategoria.map(({ categoria, productos }) => (
-          <section
+          <SeccionCatalogo
             key={categoria.id}
-            id={categoria.slug}
             ref={(el) => {
               secciones.current[categoria.slug] = el
             }}
-            className="scroll-mt-20 pt-8"
-          >
-            <h2 className="titulo-seccion text-base">{categoria.nombre}</h2>
-            {categoria.slug === 'ceviches' && (
-              <p className="mt-2 text-sm font-light text-tinta">Todos nuestros ceviches vienen acompañados de platanitos.</p>
-            )}
-            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {productos.map((p) => (
-                <TarjetaProducto key={p.id} producto={p} onAbrir={() => setAbierto(p)} />
-              ))}
-            </div>
-          </section>
+            categoria={categoria}
+            productos={productos}
+            abierta={abiertas.has(categoria.slug)}
+            onAlternar={() => alternar(categoria.slug)}
+            onAbrirProducto={setAbierto}
+          />
         ))}
 
         {catalogo && (
