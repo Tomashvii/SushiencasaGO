@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { Adicion, Producto } from '../lib/tipos'
-import { pesos } from '../lib/formato'
+import { pesos, urlPublica } from '../lib/formato'
 import { useCarrito, type AdicionElegida } from '../lib/carrito'
 import Contador from './Contador'
 
@@ -63,7 +63,7 @@ export default function HojaProducto({ producto, adiciones, onCerrar }: { produc
         onClick={(e) => e.stopPropagation()}
       >
         <div className="relative h-52 shrink-0 bg-papel sm:h-60">
-          {producto.foto_url && <img src={producto.foto_url} alt="" className="h-full w-full object-cover" />}
+          {producto.foto_url && <img src={urlPublica(producto.foto_url)} alt="" className="h-full w-full object-cover" />}
           <button
             type="button"
             onClick={onCerrar}
@@ -89,7 +89,7 @@ export default function HojaProducto({ producto, adiciones, onCerrar }: { produc
               <ul className="mt-3 space-y-3">
                 {extras.map((a) => (
                   <li key={a.id} className="flex items-center gap-3">
-                    {a.foto_url && <img src={a.foto_url} alt="" className="h-12 w-12 rounded-lg object-cover" />}
+                    {a.foto_url && <img src={urlPublica(a.foto_url)} alt="" className="h-12 w-12 rounded-lg object-cover" />}
                     <div className="min-w-0 flex-1">
                       <p className="font-medium leading-tight">{a.nombre}</p>
                       {a.descripcion && <p className="text-xs font-light text-tinta">{a.descripcion}</p>}

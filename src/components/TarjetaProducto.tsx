@@ -1,5 +1,5 @@
 import type { Producto } from '../lib/tipos'
-import { pesos } from '../lib/formato'
+import { pesos, urlPublica } from '../lib/formato'
 
 export default function TarjetaProducto({ producto, onAbrir }: { producto: Producto; onAbrir: () => void }) {
   return (
@@ -11,7 +11,7 @@ export default function TarjetaProducto({ producto, onAbrir }: { producto: Produ
       <div className="aspect-square w-28 shrink-0 overflow-hidden rounded-xl bg-papel sm:aspect-[4/3] sm:w-full sm:rounded-none">
         {producto.foto_url && (
           <img
-            src={producto.foto_url}
+            src={urlPublica(producto.foto_url)}
             alt={producto.nombre}
             loading="lazy"
             className="h-full w-full object-cover transition duration-300 group-hover:scale-105"

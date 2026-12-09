@@ -3,7 +3,12 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
+// En GitHub Pages la app vive en /SushiencasaGO/: se compila con BASE=/SushiencasaGO/ (npm run build:pages).
+declare const process: { env: Record<string, string | undefined> }
+const base = process.env.BASE ?? '/'
+
 export default defineConfig({
+  base,
   plugins: [
     react(),
     tailwindcss(),
@@ -18,14 +23,15 @@ export default defineConfig({
         theme_color: '#1A1A1A',
         background_color: '#F0E2D1',
         display: 'standalone',
-        start_url: '/',
+        start_url: base,
+        scope: base,
         icons: [
-          { src: '/brand/icono-192.png', sizes: '192x192', type: 'image/png' },
-          { src: '/brand/icono-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
+          { src: 'brand/icono-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'brand/icono-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
         ],
       },
       workbox: {
-        navigateFallback: '/index.html',
+        navigateFallback: `${base}index.html`,
         globPatterns: ['**/*.{js,css,html,woff2,png,webp,svg}'],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
       },

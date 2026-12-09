@@ -1,6 +1,6 @@
 import { forwardRef } from 'react'
 import type { Categoria, Producto } from '../lib/tipos'
-import { pesos } from '../lib/formato'
+import { pesos, urlPublica } from '../lib/formato'
 
 type Props = {
   categoria: Categoria
@@ -34,7 +34,7 @@ const SeccionCatalogo = forwardRef<HTMLElement, Props>(function SeccionCatalogo(
             >
               <div className="aspect-square w-full overflow-hidden bg-papel">
                 {p.foto_url && (
-                  <img src={p.foto_url} alt={p.nombre} loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-105" />
+                  <img src={urlPublica(p.foto_url)} alt={p.nombre} loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-105" />
                 )}
               </div>
               <div className="flex flex-1 flex-col p-3">

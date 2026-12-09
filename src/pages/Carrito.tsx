@@ -5,7 +5,7 @@ import Contador from '../components/Contador'
 import MapaPin from '../components/MapaPin'
 import { cargarConfig, cotizar, crearPedido } from '../lib/api'
 import { itemsParaServidor, precioUnitario, useCarrito } from '../lib/carrito'
-import { pesos } from '../lib/formato'
+import { pesos, urlPublica } from '../lib/formato'
 import { cajaDeCobertura, CAJA_NORTE_BOGOTA, type ResultadoUbicacion } from '../lib/geocodificar'
 import CampoDireccion from '../components/CampoDireccion'
 import type { ConfigDomicilio, Cotizacion } from '../lib/tipos'
@@ -154,7 +154,7 @@ export default function Carrito() {
         <section className="space-y-3">
           {lineas.map((l) => (
             <article key={l.clave} className="tarjeta flex gap-3 p-3">
-              {l.foto_url && <img src={l.foto_url} alt="" className="h-20 w-20 rounded-xl object-cover" />}
+              {l.foto_url && <img src={urlPublica(l.foto_url)} alt="" className="h-20 w-20 rounded-xl object-cover" />}
               <div className="min-w-0 flex-1">
                 <div className="flex justify-between gap-2">
                   <h2 className="font-serif text-lg font-bold leading-tight">{l.nombre}</h2>

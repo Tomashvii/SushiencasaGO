@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { supabase } from '../../lib/supabase'
-import { pesos } from '../../lib/formato'
+import { pesos, urlPublica } from '../../lib/formato'
 import type { Adicion, Categoria, Producto } from '../../lib/tipos'
 import Cargando from '../../components/Cargando'
 
@@ -112,7 +112,7 @@ export default function Platos() {
             <div className="mt-3 divide-y divide-carbon/10 overflow-hidden rounded-2xl bg-marfil ring-1 ring-carbon/10">
               {lista.map((p) => (
                 <div key={p.id} className={`flex items-center gap-3 p-3 ${p.visible ? '' : 'opacity-60'}`}>
-                  {p.foto_url ? <img src={p.foto_url} alt="" className="h-14 w-14 rounded-lg object-cover" /> : <div className="h-14 w-14 rounded-lg bg-papel" />}
+                  {p.foto_url ? <img src={urlPublica(p.foto_url)} alt="" className="h-14 w-14 rounded-lg object-cover" /> : <div className="h-14 w-14 rounded-lg bg-papel" />}
                   <div className="min-w-0 flex-1">
                     <p className="break-words font-medium leading-tight">{p.nombre}</p>
                     <p className="text-sm font-semibold sm:hidden">{pesos(p.precio)}</p>
@@ -174,7 +174,7 @@ export default function Platos() {
               <div className="sm:col-span-2">
                 <label className="etiqueta">Foto</label>
                 <div className="flex items-center gap-3">
-                  {editando.foto_url && <img src={editando.foto_url} alt="" className="h-16 w-16 rounded-lg object-cover" />}
+                  {editando.foto_url && <img src={urlPublica(editando.foto_url)} alt="" className="h-16 w-16 rounded-lg object-cover" />}
                   <input
                     type="file"
                     accept="image/jpeg,image/png,image/webp,image/avif"

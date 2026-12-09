@@ -15,3 +15,12 @@ export function haceMinutos(iso: string, ahora = Date.now()): string {
   const h = Math.floor(min / 60)
   return `Hace ${h} h ${min % 60} min`
 }
+
+/** Rutas de /public ("/menu/x.webp") con la base de la app, para que funcionen también en GitHub Pages (/SushiencasaGO/). */
+export function urlPublica(url: string): string
+export function urlPublica(url: string | null | undefined): string | undefined
+export function urlPublica(url: string | null | undefined): string | undefined {
+  if (!url) return undefined
+  if (!url.startsWith('/') || url.startsWith('//')) return url
+  return import.meta.env.BASE_URL.replace(/\/$/, '') + url
+}
