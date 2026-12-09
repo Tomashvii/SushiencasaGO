@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import Encabezado from '../components/Encabezado'
+import InterruptorLluvia from '../components/InterruptorLluvia'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { descargarFactura, imprimirFactura } from '../lib/factura'
@@ -142,6 +143,8 @@ export default function Cocina() {
           Activar sonido de pedidos nuevos
         </button>
       )}
+
+      <InterruptorLluvia />
 
       <main className="grid flex-1 gap-4 p-4 md:grid-cols-3">
         {COLUMNAS.map((col) => (

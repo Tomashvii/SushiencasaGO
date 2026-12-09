@@ -9,32 +9,12 @@ import { precioUnitario, useCarrito } from '../lib/carrito'
 import { pesos } from '../lib/formato'
 import type { Producto } from '../lib/tipos'
 
-const CLAVE_ABIERTAS = 'menu-secciones-abiertas'
-
 export default function Menu() {
   const [catalogo, setCatalogo] = useState<Catalogo | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [abierto, setAbierto] = useState<Producto | null>(null)
   const [activa, setActiva] = useState<string | null>(null)
   const secciones = useRef<Record<string, HTMLElement | null>>({})
-  // Secciones desplegadas; se recuerdan en la sesión para que al volver del carrito sigan igual.
-  const [abiertas, setAbiertas] = useState<Set<string>>(() => {
-    try {
-      return new Set(JSON.parse(sessionStorage.getItem(CLAVE_ABIERTAS) ?? '[]') as string[])
-    } catch {
-      return new Set()
-    }
-  })
-  useEffect(() => {
-    sessionStorage.setItem(CLAVE_ABIERTAS, JSON.stringify([...abiertas]))
-  }, [abiertas])
-  const alternar = (slug: string) =>
-    setAbiertas((a) => {
-      const n = new Set(a)
-      if (n.has(slug)) n.delete(slug)
-      else n.add(slug)
-      return n
-    })
   const lineas = useCarrito((s) => s.lineas)
   const unidades = lineas.reduce((t, l) => t + l.cantidad, 0)
   const total = lineas.reduce((t, l) => t + precioUnitario(l) * l.cantidad, 0)
@@ -68,12 +48,9 @@ export default function Menu() {
     return () => obs.disconnect()
   }, [porCategoria])
 
-  // Tocar una categoría arriba la despliega y lleva hasta ella.
   const irA = (slug: string) => {
-    setAbiertas((a) => (a.has(slug) ? a : new Set(a).add(slug)))
-    requestAnimationFrame(() => secciones.current[slug]?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+    secciones.current[slug]?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
-  const todasAbiertas = porCategoria.length > 0 && porCategoria.every((g) => abiertas.has(g.categoria.slug))
 
   return (
     <div className="min-h-dvh pb-28">
@@ -114,17 +91,6 @@ export default function Menu() {
           </div>
         )}
         {!catalogo && !error && <Cargando texto="Cargando el menú…" />}
-        {porCategoria.length > 0 && (
-          <div className="flex justify-end pt-4">
-            <button
-              type="button"
-              className="text-sm underline underline-offset-4"
-              onClick={() => setAbiertas(todasAbiertas ? new Set() : new Set(porCategoria.map((g) => g.categoria.slug)))}
-            >
-              {todasAbiertas ? 'Ocultar todas las secciones' : 'Ver todo el menú'}
-            </button>
-          </div>
-        )}
         {porCategoria.map(({ categoria, productos }) => (
           <SeccionCatalogo
             key={categoria.id}
@@ -133,8 +99,6 @@ export default function Menu() {
             }}
             categoria={categoria}
             productos={productos}
-            abierta={abiertas.has(categoria.slug)}
-            onAlternar={() => alternar(categoria.slug)}
             onAbrirProducto={setAbierto}
           />
         ))}

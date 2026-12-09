@@ -35,7 +35,7 @@ Todo ocurre en el servidor (`supabase/functions/cotizar` y `crear-pedido`); el n
 2. Se verifica que el pin esté dentro del polígono de cobertura.
 3. Se pide la ruta cocina → pin a openrouteservice. Si falla o no hay llave, se usa línea recta × `factor_haversine`.
 4. `domicilio = min(tope, max(mínimo, redondeo_hacia_arriba(tarifa_del_rango(km) × multiplicador_de_la_franja)))`.
-5. La franja vigente se decide en hora de Bogotá; si coinciden varias gana el multiplicador más alto. El recargo manual (lluvia, alta demanda) se prende desde el panel y se apaga solo.
+5. La franja vigente se decide en hora de Bogotá; si coinciden varias gana el multiplicador más alto. El recargo manual (lluvia, alta demanda) se prende desde la tablet de cocina (botón de lluvia, 1 a 4 horas) o desde el panel, y se apaga solo. Las horas pico no se tocan a mano: las aplica la franja.
 6. El pedido guarda km, fuente de la distancia, tarifa base, franja y multiplicador para auditar cada cobro.
 
 La lógica pura vive en `supabase/functions/_shared/tarifa.ts` y `pedido.ts`, con pruebas en Vitest.
