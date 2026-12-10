@@ -1,0 +1,1 @@
+var e=[{valor:`nuevo`,nombre:`Nuevo`},{valor:`en_preparacion`,nombre:`En preparación`},{valor:`listo`,nombre:`Listo`},{valor:`entregado`,nombre:`Entregado`},{valor:`cancelado`,nombre:`Cancelado`}];export{e as t};
