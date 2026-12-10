@@ -77,5 +77,5 @@ export function regexNombreOsm(tipo: TipoVia, numero: string): string {
   let sufijo = ''
   if (letras) sufijo += ` ?${letras.split('').join(' ?')}`
   if (esBis) sufijo += ' ?[Bb]is'
-  return `^(Avenida |Av\\. )?${tipo} ${base}${sufijo}( (Sur|Este))?$`
+  return `^(Avenida |Av[.] )?${tipo} ${base}${sufijo}( (Sur|Este))?$`
 }

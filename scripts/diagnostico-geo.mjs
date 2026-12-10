@@ -26,7 +26,7 @@ for (const url of SERVIDORES_OVERPASS) {
     const txt = await r.text()
     let j = null; try { j = JSON.parse(txt) } catch {}
     const nombres = [...new Set((j?.elements ?? []).map((e) => e.tags?.name))]
-    console.log(`SERVIDOR ${url}: ${r.status} ${Date.now() - t0}ms elementos=${j?.elements?.length ?? '-'} remark=${j?.remark ?? ''} nombres=${nombres.slice(0, 15).join(' | ')} ${j ? '' : 'CUERPO:' + txt.slice(0, 300)}`)
+    console.log(`SERVIDOR ${url}: ${r.status} ${Date.now() - t0}ms elementos=${j?.elements?.length ?? '-'} remark=${j?.remark ?? ''} nombres=${nombres.slice(0, 15).join(' | ')} ${j ? '' : 'CUERPO:' + (txt.match(/<strong[^>]*>Error<\/strong>[^<]*/g) ?? [txt.slice(0, 200)]).join(' ; ')}`)
   } catch (e) { console.log(`SERVIDOR ${url}: ERR ${e.name} ${Date.now() - t0}ms`) }
 }
 // 2) Photon sin "lang" (lang=es da 400)

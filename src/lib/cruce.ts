@@ -44,9 +44,9 @@ export function consultaOverpass(dir: DireccionColombiana, caja: { sur: number; 
   const tipos = TIPOS_CRUCE[dir.via.tipo]
   return `[out:json][timeout:20];
 way["highway"]["name"~"${regexVia}",i](${b})->.via;
-way["highway"]["name"~"^(Avenida |Av\\\\. )?${tipos} [0-9]",i](around.via:150)->.cruces;
-.via out geom tags;
-.cruces out geom tags;`
+way["highway"]["name"~"^(Avenida |Av[.] )?${tipos} [0-9]",i](around.via:150)->.cruces;
+.via out geom;
+.cruces out geom;`
 }
 
 type Elemento = { type: string; tags?: { name?: string }; geometry?: { lat: number; lon: number }[] }
