@@ -25,18 +25,35 @@ function tipoCruce(tipo: TipoVia): TipoVia {
   return tipo === 'Calle' || tipo === 'Diagonal' ? 'Carrera' : 'Calle'
 }
 
+/** Avenidas que la gente escribe por su nombre → su número en la nomenclatura. */
+const ALIAS_AVENIDAS: [RegExp, string][] = [
+  [/\b(autopista|auto) norte\b|\bautonorte\b/, 'avenida carrera 45'],
+  [/\b(avenida|av) boyaca\b/, 'avenida carrera 72'],
+  [/\b(avenida|av) (de las |las )?villas\b/, 'avenida carrera 58'],
+  [/\b(avenida|av) pepe sierra\b/, 'avenida calle 116'],
+  [/\b(avenida|av) cedritos\b/, 'avenida calle 140'],
+  [/\b(avenida|av) (la )?sirena\b/, 'avenida calle 153'],
+  [/\b(avenida|av) san jose\b/, 'avenida calle 170'],
+  [/\b(avenida|av) callejas\b/, 'avenida calle 127'],
+  [/\b(carrera |avenida |av )?(la )?septima\b/, 'avenida carrera 7'],
+  [/\b(avenida|av) (diecinueve|19)\b/, 'avenida carrera 19'],
+  [/\b(avenida|av) (novena|9)\b/, 'avenida carrera 9'],
+]
+
 function limpiar(texto: string): string {
-  return texto
+  let t = texto
     .toLowerCase()
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/n[°ºo]\.?\s*/g, '# ')
-    .replace(/\bno\.?\s+(?=\d)/g, '# ')
-    .replace(/\bnumero\b/g, '#')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\bn[°º]\.?\s*/g, '# ')
+    .replace(/[°º]/g, ' ')
+    .replace(/\b(no|nro|num|numero|n)\.?\s*(?=\d)/g, '# ')
     .replace(/[,;]/g, ' ')
     .replace(/\./g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
+  for (const [re, valor] of ALIAS_AVENIDAS) t = t.replace(re, valor)
+  return t
 }
 
 function formatoNumero(n: string): string {
@@ -44,7 +61,7 @@ function formatoNumero(n: string): string {
 }
 
 const PATRON =
-  /^(?<tipo>avenida calle|avenida carrera|av ?calle|av ?carrera|av ?cra|av ?cl|av ?kr|[a-z]+)\s*(?<via>\d{1,3}\s?[a-z]?(?:\s?bis)?(?:\s?[a-z])?)\s*(?<sufijo1>sur|este)?\s*(?:#|-|\s)\s*(?<cruce>\d{1,3}\s?[a-z]?(?:\s?bis)?(?:\s?[a-z])?)\s*(?:-|\s)\s*(?<placa>\d{1,3})\b\s*(?<sufijo2>sur|este)?/
+  /^(?<tipo>avenida calle|avenida carrera|av ?calle|av ?carrera|av ?cra|av ?cl|av ?kr|[a-z]+)\s*(?<via>\d{1,3}(?:\s?[a-h](?![a-z]))?(?:\s?bis)?(?:\s?[a-h](?![a-z]))?)\b\s*(?<sufijo1>sur|este)?\s*(?:#|-|\s)\s*(?<cruce>\d{1,3}(?:\s?[a-h](?![a-z]))?(?:\s?bis)?(?:\s?[a-h](?![a-z]))?)\b(?:\s*(?:-|\s)\s*(?<placa>\d{1,3})\b)?\s*(?<sufijo2>sur|este)?/
 
 export function leerDireccion(texto: string): DireccionColombiana | null {
   const limpio = limpiar(texto)
@@ -77,5 +94,5 @@ export function regexNombreOsm(tipo: TipoVia, numero: string): string {
   let sufijo = ''
   if (letras) sufijo += ` ?${letras.split('').join(' ?')}`
   if (esBis) sufijo += ' ?[Bb]is'
-  return `^(Avenida |Av\\. )?${tipo} ${base}${sufijo}( (Sur|Este))?$`
+  return `^(Avenida |Av[.] )?${tipo} ${base}${sufijo}( (Sur|Este))?$`
 }

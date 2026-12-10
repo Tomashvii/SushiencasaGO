@@ -19,6 +19,8 @@ import {
   motivoCuponInvalido,
   type AdicionPrecio,
   type Cupon,
+  type GrupoSabores,
+  type SaborDisponible,
   type ItemCalculado,
   type ItemSolicitado,
   type ProductoPrecio,
@@ -133,11 +135,13 @@ export type Cotizacion = {
 
 async function cargarCatalogo(db: SupabaseClient, items: ItemSolicitado[]) {
   const idsProductos = [...new Set(items.map((i) => i.producto_id))]
-  const { data: productos, error: e1 } = await db
-    .from('productos')
-    .select('id, nombre, precio, visible, eliminado, producto_adiciones(adicion_id)')
-    .in('id', idsProductos)
-  if (e1) throw e1
+  const buscar = (seleccion: string) => db.from('productos').select(seleccion).in('id', idsProductos)
+  let r = await buscar('id, nombre, precio, visible, eliminado, producto_adiciones(adicion_id), producto_grupos(id, nombre, categoria_id, cantidad, orden)')
+  // Base sin la migración de sabores: se sigue vendiendo sin grupos.
+  if (r.error) r = await buscar('id, nombre, precio, visible, eliminado, producto_adiciones(adicion_id)')
+  if (r.error) throw r.error
+  // deno-lint-ignore no-explicit-any
+  const productos = r.data as any[]
   const { data: adiciones, error: e2 } = await db.from('adiciones').select('id, nombre, tipo, precio, visible, eliminado')
   if (e2) throw e2
   const mapaProductos = new Map<string, ProductoPrecio>()
@@ -148,11 +152,26 @@ async function cargarCatalogo(db: SupabaseClient, items: ItemSolicitado[]) {
       nombre: p.nombre,
       precio: p.precio,
       adiciones_permitidas: (p.producto_adiciones as { adicion_id: string }[]).map((a) => a.adicion_id),
+      grupos: (p.producto_grupos ?? []) as GrupoSabores[],
     })
   }
   const mapaAdiciones = new Map<string, AdicionPrecio>()
   for (const a of adiciones ?? []) if (a.visible && !a.eliminado) mapaAdiciones.set(a.id, a as AdicionPrecio)
-  return { mapaProductos, mapaAdiciones }
+
+  // Sabores: productos visibles de las categorías que usan los grupos de los combos pedidos
+  const categorias = [...new Set([...mapaProductos.values()].flatMap((p) => (p.grupos ?? []).map((g) => g.categoria_id)))]
+  const mapaSabores = new Map<string, SaborDisponible>()
+  if (categorias.length) {
+    const { data: sabores, error: e3 } = await db
+      .from('productos')
+      .select('id, nombre, categoria_id')
+      .in('categoria_id', categorias)
+      .eq('visible', true)
+      .eq('eliminado', false)
+    if (e3) throw e3
+    for (const s of sabores ?? []) mapaSabores.set(s.id, s as SaborDisponible)
+  }
+  return { mapaProductos, mapaAdiciones, mapaSabores }
 }
 
 /** Cotización completa: siempre se recalcula en el servidor, nunca se confía en precios del cliente. */
@@ -176,8 +195,8 @@ export async function cotizar(
 
   let items: ItemCalculado[] = []
   if (entrada.items?.length) {
-    const { mapaProductos, mapaAdiciones } = await cargarCatalogo(db, entrada.items)
-    items = calcularItems(entrada.items, mapaProductos, mapaAdiciones)
+    const { mapaProductos, mapaAdiciones, mapaSabores } = await cargarCatalogo(db, entrada.items)
+    items = calcularItems(entrada.items, mapaProductos, mapaAdiciones, mapaSabores)
   }
   const subtotal = items.reduce((t, i) => t + i.subtotal, 0)
   const valorDomicilio = domicilio?.domicilio ?? 0

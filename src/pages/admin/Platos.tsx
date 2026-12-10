@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { supabase } from '../../lib/supabase'
 import { pesos, urlPublica } from '../../lib/formato'
-import type { Adicion, Categoria, Producto } from '../../lib/tipos'
+import type { Adicion, Categoria, GrupoSabores, Producto } from '../../lib/tipos'
 import Cargando from '../../components/Cargando'
 
-type Borrador = Omit<Producto, 'id' | 'adiciones'> & { id?: string; adiciones: string[] }
+type Borrador = Omit<Producto, 'id' | 'adiciones' | 'grupos'> & { id?: string; adiciones: string[]; grupos: GrupoSabores[] }
 
 const vacio = (categoria_id: string): Borrador => ({
   categoria_id,
@@ -16,6 +16,7 @@ const vacio = (categoria_id: string): Borrador => ({
   eliminado: false,
   orden: 99,
   adiciones: [],
+  grupos: [],
 })
 
 async function subirFoto(archivo: File): Promise<string> {
@@ -33,17 +34,26 @@ export default function Platos() {
   const [editando, setEditando] = useState<Borrador | null>(null)
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // false si la base todavía no tiene la tabla de grupos de sabores
+  const [conGrupos, setConGrupos] = useState(true)
 
   const cargar = useCallback(async () => {
     const [c, p, a] = await Promise.all([
       supabase.from('categorias').select('*').order('orden'),
-      supabase.from('productos').select('*, producto_adiciones(adicion_id)').eq('eliminado', false).order('orden'),
+      supabase.from('productos').select('*, producto_adiciones(adicion_id), producto_grupos(id, nombre, categoria_id, cantidad, orden)').eq('eliminado', false).order('orden'),
       supabase.from('adiciones').select('*').eq('eliminado', false).order('orden'),
     ])
+    let filas = p.data as Record<string, unknown>[] | null
+    setConGrupos(!p.error)
+    if (p.error) filas = (await supabase.from('productos').select('*, producto_adiciones(adicion_id)').eq('eliminado', false).order('orden')).data
     setCategorias((c.data ?? []) as Categoria[])
     setAdiciones((a.data ?? []) as Adicion[])
     setProductos(
-      (p.data ?? []).map(({ producto_adiciones, ...x }) => ({ ...x, adiciones: (producto_adiciones as { adicion_id: string }[]).map((r) => r.adicion_id) })) as Producto[],
+      (filas ?? []).map(({ producto_adiciones, producto_grupos, ...x }) => ({
+        ...x,
+        adiciones: (producto_adiciones as { adicion_id: string }[]).map((r) => r.adicion_id),
+        grupos: ((producto_grupos ?? []) as GrupoSabores[]).sort((a, b) => a.orden - b.orden),
+      })) as Producto[],
     )
   }, [])
 
@@ -68,7 +78,8 @@ export default function Platos() {
     setGuardando(true)
     setError(null)
     try {
-      const { id, adiciones: ids, ...datos } = editando
+      const { id, adiciones: ids, grupos, ...datos } = editando
+      const gruposValidos = grupos.filter((g) => g.nombre.trim() && g.categoria_id && g.cantidad >= 1)
       let productoId = id
       if (id) {
         const { error } = await supabase.from('productos').update(datos).eq('id', id)
@@ -82,6 +93,16 @@ export default function Platos() {
       if (ids.length) {
         const { error } = await supabase.from('producto_adiciones').insert(ids.map((adicion_id) => ({ producto_id: productoId, adicion_id })))
         if (error) throw error
+      }
+      if (conGrupos) {
+        const { error: e1 } = await supabase.from('producto_grupos').delete().eq('producto_id', productoId!)
+        if (e1) throw e1
+        if (gruposValidos.length) {
+          const { error: e2 } = await supabase.from('producto_grupos').insert(
+            gruposValidos.map((g, i) => ({ producto_id: productoId, nombre: g.nombre.trim(), categoria_id: g.categoria_id, cantidad: g.cantidad, orden: i + 1 })),
+          )
+          if (e2) throw e2
+        }
       }
       setEditando(null)
       cargar()
@@ -123,7 +144,7 @@ export default function Platos() {
                     <input type="checkbox" className="accent-coral" checked={p.visible} onChange={() => alternarVisible(p)} />
                     Visible
                   </label>
-                  <button className="text-sm underline" onClick={() => setEditando({ ...p })}>
+                  <button className="text-sm underline" onClick={() => setEditando({ ...p, grupos: (p.grupos ?? []).map((g) => ({ ...g })) })}>
                     Editar
                   </button>
                   <button className="text-sm text-coral-oscuro underline" onClick={() => eliminar(p)}>
@@ -215,6 +236,46 @@ export default function Platos() {
                   })}
                 </div>
               </div>
+              {conGrupos && (
+                <div className="sm:col-span-2">
+                  <label className="etiqueta">Sabores para elegir (combos)</label>
+                  <p className="mb-2 text-xs text-tinta">Ej.: "Elige tus rollos classic", categoría Classic rolls, cantidad 2. El cliente los elige sin costo extra.</p>
+                  <div className="space-y-2">
+                    {editando.grupos.map((g, i) => {
+                      const cambiar = (c: Partial<GrupoSabores>) =>
+                        setEditando({ ...editando, grupos: editando.grupos.map((x, j) => (j === i ? { ...x, ...c } : x)) })
+                      return (
+                        <div key={i} className="grid grid-cols-[1fr_auto] gap-2 rounded-xl bg-marfil p-2 ring-1 ring-carbon/10 sm:grid-cols-[2fr_1.4fr_5rem_auto]">
+                          <input className="campo col-span-2 py-2 sm:col-span-1" aria-label="Título del grupo" placeholder="Elige tus rollos classic" value={g.nombre} onChange={(e) => cambiar({ nombre: e.target.value })} />
+                          <select className="campo py-2" aria-label="Categoría de los sabores" value={g.categoria_id} onChange={(e) => cambiar({ categoria_id: e.target.value })}>
+                            {categorias.map((c) => (
+                              <option key={c.id} value={c.id}>
+                                {c.nombre}
+                              </option>
+                            ))}
+                          </select>
+                          <input className="campo py-2" aria-label="Cantidad a elegir" type="number" min={1} max={10} value={g.cantidad} onChange={(e) => cambiar({ cantidad: Number(e.target.value) })} />
+                          <button type="button" className="text-sm text-coral-oscuro underline" onClick={() => setEditando({ ...editando, grupos: editando.grupos.filter((_, j) => j !== i) })}>
+                            Quitar
+                          </button>
+                        </div>
+                      )
+                    })}
+                  </div>
+                  <button
+                    type="button"
+                    className="mt-2 text-sm underline"
+                    onClick={() =>
+                      setEditando({
+                        ...editando,
+                        grupos: [...editando.grupos, { nombre: '', categoria_id: categorias.find((c) => c.slug === 'classic-rolls')?.id ?? categorias[0]?.id ?? '', cantidad: 1, orden: editando.grupos.length + 1 }],
+                      })
+                    }
+                  >
+                    Agregar grupo de sabores
+                  </button>
+                </div>
+              )}
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" className="accent-coral" checked={editando.visible} onChange={(e) => setEditando({ ...editando, visible: e.target.checked })} />
                 Visible en el menú

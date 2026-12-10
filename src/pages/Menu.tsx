@@ -125,7 +125,7 @@ export default function Menu() {
         </div>
       )}
 
-      {abierto && catalogo && <HojaProducto producto={abierto} adiciones={catalogo.adiciones} onCerrar={() => setAbierto(null)} />}
+      {abierto && catalogo && <HojaProducto producto={abierto} adiciones={catalogo.adiciones} productos={catalogo.productos} onCerrar={() => setAbierto(null)} />}
     </div>
   )
 }

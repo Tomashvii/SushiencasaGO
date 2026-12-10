@@ -174,6 +174,11 @@ export default function Cocina() {
                             <p className="font-medium">
                               {i.cantidad} × {i.nombre}
                             </p>
+                            {!!i.sabores?.length && (
+                              <p className="text-sm font-medium text-carbon">
+                                🍣 {i.sabores.map((s) => (s.cantidad > 1 ? `${s.cantidad}× ${s.nombre}` : s.nombre)).join(', ')}
+                              </p>
+                            )}
                             {i.pedido_item_adiciones.map((a) => (
                               <p key={a.id} className={`text-sm ${a.tipo === 'salsa' ? 'text-tinta' : ''}`}>
                                 + {a.cantidad > 1 ? `${a.cantidad}× ` : ''}

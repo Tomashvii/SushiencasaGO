@@ -8,7 +8,7 @@ const MARGEN = 5
 
 export function generarFactura(pedido: Pedido, negocio = 'Sushi en Casa'): jsPDF {
   // Alto estimado según la cantidad de líneas
-  const lineasItems = (pedido.pedido_items ?? []).reduce((t, i) => t + 1 + i.pedido_item_adiciones.length + (i.nota ? 1 : 0), 0)
+  const lineasItems = (pedido.pedido_items ?? []).reduce((t, i) => t + 1 + i.pedido_item_adiciones.length + (i.nota ? 1 : 0) + (i.sabores?.length ? 2 : 0), 0)
   const alto = 110 + lineasItems * 5 + (pedido.observaciones ? 12 : 0)
   const doc = new jsPDF({ unit: 'mm', format: [ANCHO, alto] })
   const derecha = ANCHO - MARGEN
@@ -53,6 +53,11 @@ export function generarFactura(pedido: Pedido, negocio = 'Sushi en Casa'): jsPDF
 
   for (const item of pedido.pedido_items ?? []) {
     fila(`${item.cantidad} × ${item.nombre}`, pesos(item.subtotal), true)
+    if (item.sabores?.length) {
+      const sabores = item.sabores.map((s) => (s.cantidad > 1 ? `${s.cantidad}× ${s.nombre}` : s.nombre)).join(', ')
+      y += (texto(`   Sabores: ${sabores}`, { tam: 8 }) - 1) * 4
+      salto(4)
+    }
     for (const a of item.pedido_item_adiciones) {
       const etiqueta = `   + ${a.cantidad > 1 ? `${a.cantidad}× ` : ''}${a.nombre}`
       texto(etiqueta, { tam: 8 })

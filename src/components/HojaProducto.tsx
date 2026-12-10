@@ -3,8 +3,19 @@ import type { Adicion, Producto } from '../lib/tipos'
 import { pesos, urlPublica } from '../lib/formato'
 import { useCarrito, type AdicionElegida } from '../lib/carrito'
 import Contador from './Contador'
+import SelectorSabores, { totalGrupo, type Eleccion } from './SelectorSabores'
 
-export default function HojaProducto({ producto, adiciones, onCerrar }: { producto: Producto; adiciones: Adicion[]; onCerrar: () => void }) {
+export default function HojaProducto({
+  producto,
+  adiciones,
+  productos = [],
+  onCerrar,
+}: {
+  producto: Producto
+  adiciones: Adicion[]
+  productos?: Producto[]
+  onCerrar: () => void
+}) {
   const agregar = useCarrito((s) => s.agregar)
   const permitidas = useMemo(() => adiciones.filter((a) => producto.adiciones.includes(a.id)), [adiciones, producto])
   const extras = permitidas.filter((a) => a.tipo === 'extra')
@@ -15,6 +26,10 @@ export default function HojaProducto({ producto, adiciones, onCerrar }: { produc
   const [salsasElegidas, setSalsasElegidas] = useState<Set<string>>(() => new Set(salsas.filter((s) => s.precio === 0).map((s) => s.id)))
   const [nota, setNota] = useState('')
   const [cantidad, setCantidad] = useState(1)
+  const grupos = useMemo(() => (producto.grupos ?? []).filter((g) => g.id), [producto])
+  const [eleccion, setEleccion] = useState<Eleccion>({})
+  const [resaltar, setResaltar] = useState<string | null>(null)
+  const faltan = grupos.reduce((t, g) => t + Math.max(0, g.cantidad - totalGrupo(eleccion, g.id!)), 0)
 
   useEffect(() => {
     const cerrarConEsc = (e: KeyboardEvent) => e.key === 'Escape' && onCerrar()
@@ -41,6 +56,18 @@ export default function HojaProducto({ producto, adiciones, onCerrar }: { produc
     })
 
   const confirmar = () => {
+    const incompleto = grupos.find((g) => totalGrupo(eleccion, g.id!) !== g.cantidad)
+    if (incompleto) {
+      setResaltar(incompleto.id!)
+      document.getElementById(`grupo-${incompleto.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      return
+    }
+    const nombres = new Map(productos.map((p) => [p.id, p.nombre]))
+    const sabores = grupos.flatMap((g) =>
+      Object.entries(eleccion[g.id!] ?? {})
+        .filter(([, n]) => n > 0)
+        .map(([producto_id, n]) => ({ grupo_id: g.id!, producto_id, nombre: nombres.get(producto_id) ?? '', cantidad: n })),
+    )
     agregar({
       producto_id: producto.id,
       nombre: producto.nombre,
@@ -48,6 +75,7 @@ export default function HojaProducto({ producto, adiciones, onCerrar }: { produc
       precio_base: producto.precio,
       cantidad,
       adiciones: elegidas,
+      ...(sabores.length ? { sabores } : {}),
       nota: nota.trim(),
     })
     onCerrar()
@@ -82,6 +110,19 @@ export default function HojaProducto({ producto, adiciones, onCerrar }: { produc
             <span className="pt-1 font-semibold">{pesos(producto.precio)}</span>
           </div>
           <p className="mt-1 font-light text-tinta">{producto.descripcion}</p>
+
+          {grupos.length > 0 && (
+            <SelectorSabores
+              grupos={grupos}
+              productos={productos}
+              eleccion={eleccion}
+              onCambio={(e) => {
+                setEleccion(e)
+                setResaltar(null)
+              }}
+              resaltar={resaltar}
+            />
+          )}
 
           {extras.length > 0 && (
             <section className="mt-6">
@@ -136,7 +177,7 @@ export default function HojaProducto({ producto, adiciones, onCerrar }: { produc
             <textarea
               id="nota-producto"
               className="campo min-h-20"
-              placeholder={producto.descripcion.includes('Escribe en la nota') ? 'Ej.: Dragón Roll y Tommy Roll' : 'Ej.: sin cilantro'}
+              placeholder={grupos.length ? 'Ej.: sin aguacate en el Tommy Roll' : 'Ej.: sin cilantro'}
               maxLength={200}
               value={nota}
               onChange={(e) => setNota(e.target.value)}
@@ -146,8 +187,8 @@ export default function HojaProducto({ producto, adiciones, onCerrar }: { produc
 
         <div className="flex items-center gap-3 border-t border-carbon/10 bg-crema px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
           <Contador etiqueta="Cantidad" valor={cantidad} min={1} onCambio={setCantidad} />
-          <button type="button" className="boton-coral flex-1" onClick={confirmar}>
-            Agregar · {pesos(unitario * cantidad)}
+          <button type="button" className={`boton-coral flex-1 ${faltan ? 'opacity-60' : ''}`} onClick={confirmar}>
+            {faltan ? `Elige ${faltan} ${faltan === 1 ? 'sabor más' : 'sabores más'}` : `Agregar · ${pesos(unitario * cantidad)}`}
           </button>
         </div>
       </div>

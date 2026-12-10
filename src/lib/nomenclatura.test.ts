@@ -44,3 +44,23 @@ describe('regexNombreOsm', () => {
     expect(ak.test('Carrera 70')).toBe(false)
   })
 })
+
+describe('formas reales de escribir la dirección', () => {
+  const casos: [string, string][] = [
+    ['calle 147 19 20', 'Calle 147 # 19 - 20'],
+    ['CL 147 #19 20 apto 301', 'Calle 147 # 19 - 20'],
+    ['Cll 147 No 19-20', 'Calle 147 # 19 - 20'],
+    ['calle 147 n 19-20', 'Calle 147 # 19 - 20'],
+    ['KR 9 No. 113 - 52', 'Carrera 9 # 113 - 52'],
+    ['Carrera 9 # 113 52 int 4', 'Carrera 9 # 113 - 52'],
+    ['Calle 147 # 19', 'Calle 147 # 19'],
+    ['calle147#19-20', 'Calle 147 # 19 - 20'],
+    ['Autopista Norte # 150-20', 'Avenida Carrera 45 # 150 - 20'],
+    ['Avenida Boyacá # 152-20', 'Avenida Carrera 72 # 152 - 20'],
+    ['av 19 # 140-20', 'Avenida Carrera 19 # 140 - 20'],
+    ['La septima # 150 - 30', 'Avenida Carrera 7 # 150 - 30'],
+    ['Calle 147A Bis # 19-20', 'Calle 147A Bis # 19 - 20'],
+    ['calle 163a # 8h-15', 'Calle 163A # 8H - 15'],
+  ]
+  for (const [texto, esperado] of casos) it(texto, () => expect(leerDireccion(texto)?.normalizada).toBe(esperado))
+})

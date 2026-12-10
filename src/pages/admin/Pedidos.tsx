@@ -75,6 +75,9 @@ export default function Pedidos() {
                       {p.pedido_items?.map((i) => (
                         <li key={i.id}>
                           {i.cantidad} × {i.nombre} — {pesos(i.subtotal)}
+                          {!!i.sabores?.length && (
+                            <span className="block pl-4 text-sm">🍣 {i.sabores.map((s) => (s.cantidad > 1 ? `${s.cantidad}× ${s.nombre}` : s.nombre)).join(', ')}</span>
+                          )}
                           {i.pedido_item_adiciones.length > 0 && (
                             <span className="text-tinta"> ({i.pedido_item_adiciones.map((a) => a.nombre).join(', ')})</span>
                           )}

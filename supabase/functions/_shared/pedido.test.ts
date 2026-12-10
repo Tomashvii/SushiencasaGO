@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calcularDescuento, calcularItems, emojiDePlato, enlaceWhatsApp, ErrorPedido, formatoPesos, mensajeWhatsApp, motivoCuponInvalido, type Cupon } from './pedido.ts'
+import { calcularDescuento, calcularItems, emojiDePlato, enlaceWhatsApp, textoSabores, ErrorPedido, formatoPesos, mensajeWhatsApp, motivoCuponInvalido, type Cupon } from './pedido.ts'
 
 const productos = new Map([
   ['dragon', { id: 'dragon', nombre: 'Dragón Roll', precio: 27000, adiciones_permitidas: ['gyozas', 'soya', 'dinamita'] }],
@@ -95,5 +95,50 @@ describe('WhatsApp', () => {
   it('formatea pesos colombianos con punto de miles', () => {
     expect(formatoPesos(1234567)).toBe('$1.234.567')
     expect(formatoPesos(500)).toBe('$500')
+  })
+})
+
+describe('sabores de combos', () => {
+  const combo = {
+    id: 'pareja', nombre: 'Combo Pareja', precio: 47000, adiciones_permitidas: [],
+    grupos: [
+      { id: 'g1', nombre: 'Elige tu rollo special', categoria_id: 'special', cantidad: 1, orden: 1 },
+      { id: 'g2', nombre: 'Elige tus rollos classic', categoria_id: 'classic', cantidad: 2, orden: 2 },
+    ],
+  }
+  const disponibles = new Map([
+    ['dragon', { id: 'dragon', nombre: 'Dragón Roll', categoria_id: 'special' }],
+    ['tommy', { id: 'tommy', nombre: 'Tommy Roll', categoria_id: 'classic' }],
+    ['futo', { id: 'futo', nombre: 'Futo Maki', categoria_id: 'classic' }],
+  ])
+  const prods = new Map([['pareja', combo]])
+  const pedir = (sabores: { grupo_id: string; producto_id: string; cantidad?: number }[]) =>
+    calcularItems([{ producto_id: 'pareja', cantidad: 1, sabores }], prods, new Map(), disponibles)
+
+  it('acepta la combinación completa y suma repetidos', () => {
+    const [i] = pedir([{ grupo_id: 'g1', producto_id: 'dragon' }, { grupo_id: 'g2', producto_id: 'tommy', cantidad: 2 }])
+    expect(i.sabores).toEqual([
+      { grupo: 'Elige tu rollo special', nombre: 'Dragón Roll', cantidad: 1 },
+      { grupo: 'Elige tus rollos classic', nombre: 'Tommy Roll', cantidad: 2 },
+    ])
+    expect(i.subtotal).toBe(47000)
+    expect(textoSabores(i.sabores)).toBe('Dragón Roll, 2× Tommy Roll')
+  })
+  it('rechaza grupos incompletos o pasados', () => {
+    expect(() => pedir([{ grupo_id: 'g1', producto_id: 'dragon' }, { grupo_id: 'g2', producto_id: 'tommy' }])).toThrow(ErrorPedido)
+    expect(() => pedir([{ grupo_id: 'g1', producto_id: 'dragon' }, { grupo_id: 'g2', producto_id: 'tommy', cantidad: 3 }])).toThrow(ErrorPedido)
+  })
+  it('rechaza sabores de otra categoría o inexistentes', () => {
+    expect(() => pedir([{ grupo_id: 'g1', producto_id: 'tommy' }, { grupo_id: 'g2', producto_id: 'futo', cantidad: 2 }])).toThrow(ErrorPedido)
+    expect(() => pedir([{ grupo_id: 'g1', producto_id: 'nope' }, { grupo_id: 'g2', producto_id: 'futo', cantidad: 2 }])).toThrow(ErrorPedido)
+  })
+  it('rechaza sabores en un plato que no los lleva', () => {
+    const solo = new Map([['dragon', { id: 'dragon', nombre: 'Dragón Roll', precio: 27000, adiciones_permitidas: [] }]])
+    expect(() => calcularItems([{ producto_id: 'dragon', cantidad: 1, sabores: [{ grupo_id: 'g1', producto_id: 'dragon' }] }], solo, new Map(), disponibles)).toThrow(ErrorPedido)
+  })
+  it('el mensaje de WhatsApp lista los sabores', () => {
+    const items = pedir([{ grupo_id: 'g1', producto_id: 'dragon' }, { grupo_id: 'g2', producto_id: 'tommy' }, { grupo_id: 'g2', producto_id: 'futo' }])
+    const texto = mensajeWhatsApp({ numero: 1, cliente_nombre: 'A', cliente_telefono: '300', direccion: 'x', direccion_detalle: null, observaciones: null, items, subtotal: 47000, descuento: 0, cupon_codigo: null, domicilio: 3000, franja: 'Normal', total: 50000, tiempo_estimado_min: 30, nombre_negocio: 'Sushi en Casa' })
+    expect(texto).toContain('🍣 Sabores: Dragón Roll, Tommy Roll, Futo Maki')
   })
 })

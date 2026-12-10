@@ -6,7 +6,7 @@ import MapaPin from '../components/MapaPin'
 import { cargarConfig, cotizar, crearPedido } from '../lib/api'
 import { itemsParaServidor, precioUnitario, useCarrito } from '../lib/carrito'
 import { pesos, urlPublica } from '../lib/formato'
-import { cajaDeCobertura, CAJA_NORTE_BOGOTA, type ResultadoUbicacion } from '../lib/geocodificar'
+import { cajaDeCobertura, cargarIndiceCalles, CAJA_NORTE_BOGOTA, type ResultadoUbicacion } from '../lib/geocodificar'
 import CampoDireccion from '../components/CampoDireccion'
 import type { ConfigDomicilio, Cotizacion } from '../lib/tipos'
 
@@ -35,6 +35,8 @@ export default function Carrito() {
       .catch(() => setErrorConfig(true))
   }
   useEffect(cargarMapa, [])
+  // El mapa de calles se baja de una vez para que la dirección se ubique al instante
+  useEffect(() => void cargarIndiceCalles(), [])
 
   // Recotiza cuando cambia el carrito, el pin o el cupón aplicado.
   // Una respuesta vieja que llegue tarde no pisa la más reciente.
@@ -69,7 +71,7 @@ export default function Carrito() {
           : `Ubicación aproximada (${r.etiqueta}). Arrastra el pin hasta tu puerta.`,
       )
     } else {
-      setAvisoUbicacion('No encontramos esa dirección en el mapa. Toca el mapa o arrastra el pin hasta tu puerta.')
+      setAvisoUbicacion('No logramos ubicar ese número exacto. Revisa la dirección o toca el mapa justo en tu casa para poner el pin.')
     }
   }
 
@@ -160,6 +162,9 @@ export default function Carrito() {
                   <h2 className="font-serif text-lg font-bold leading-tight">{l.nombre}</h2>
                   <span className="font-semibold">{pesos(precioUnitario(l) * l.cantidad)}</span>
                 </div>
+                {!!l.sabores?.length && (
+                  <p className="text-xs text-tinta">🍣 {l.sabores.map((s) => (s.cantidad > 1 ? `${s.cantidad}× ${s.nombre}` : s.nombre)).join(', ')}</p>
+                )}
                 {l.adiciones.map((a) => (
                   <p key={a.adicion_id} className="text-xs font-light text-tinta">
                     + {a.cantidad > 1 ? `${a.cantidad}× ` : ''}

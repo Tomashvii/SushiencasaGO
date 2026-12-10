@@ -1,0 +1,33 @@
+name: Regenerar calles del norte de Bogotá
+# Ejecutar a mano (Actions → Run workflow) cuando se quiera actualizar
+# public/datos/calles-norte.json con datos nuevos de OpenStreetMap.
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  calles:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
+      - name: Descargar Colombia (Geofabrik) y recortar el norte de Bogotá
+        run: |
+          curl -sSfL -o co.pbf https://download.geofabrik.de/south-america/colombia-latest.osm.pbf
+          osmium extract -b -74.11,4.66,-73.99,4.81 co.pbf -o norte.pbf --overwrite
+          osmium tags-filter norte.pbf w/highway -o vias.pbf --overwrite
+          osmium export vias.pbf --geometry-types=linestring -o vias.geojson --overwrite
+      - run: node scripts/generar-calles.mjs vias.geojson public/datos/calles-norte.json
+      - name: Guardar en la rama datos-calles
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git checkout --orphan datos-calles
+          git rm -rq --cached .
+          git add -f public/datos/calles-norte.json
+          git commit -qm "Calles del norte de Bogotá desde OpenStreetMap (Geofabrik)"
+          git push -f origin datos-calles

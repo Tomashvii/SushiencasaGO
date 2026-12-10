@@ -3,6 +3,7 @@ import { persist } from 'zustand/middleware'
 import type { ItemParaServidor } from './api'
 
 export type AdicionElegida = { adicion_id: string; nombre: string; tipo: 'extra' | 'salsa'; precio: number; cantidad: number }
+export type SaborElegido = { grupo_id: string; producto_id: string; nombre: string; cantidad: number }
 
 export type LineaCarrito = {
   clave: string
@@ -12,6 +13,7 @@ export type LineaCarrito = {
   precio_base: number
   cantidad: number
   adiciones: AdicionElegida[]
+  sabores?: SaborElegido[]
   nota: string
 }
 
@@ -21,7 +23,8 @@ export function precioUnitario(l: Pick<LineaCarrito, 'precio_base' | 'adiciones'
 
 function claveLinea(l: Omit<LineaCarrito, 'clave' | 'cantidad'>): string {
   const extras = [...l.adiciones].sort((a, b) => a.adicion_id.localeCompare(b.adicion_id)).map((a) => `${a.adicion_id}x${a.cantidad}`)
-  return [l.producto_id, ...extras, l.nota.trim().toLowerCase()].join('|')
+  const sabores = [...(l.sabores ?? [])].sort((a, b) => (a.grupo_id + a.producto_id).localeCompare(b.grupo_id + b.producto_id)).map((s) => `${s.grupo_id}:${s.producto_id}x${s.cantidad}`)
+  return [l.producto_id, ...extras, ...sabores, l.nota.trim().toLowerCase()].join('|')
 }
 
 export type DatosCliente = { nombre: string; telefono: string; direccion: string; direccion_detalle: string; observaciones: string }
@@ -75,6 +78,7 @@ export function itemsParaServidor(lineas: LineaCarrito[]): ItemParaServidor[] {
     producto_id: l.producto_id,
     cantidad: l.cantidad,
     adiciones: l.adiciones.map((a) => ({ adicion_id: a.adicion_id, cantidad: a.cantidad })),
+    ...(l.sabores?.length ? { sabores: l.sabores.map((s) => ({ grupo_id: s.grupo_id, producto_id: s.producto_id, cantidad: s.cantidad })) } : {}),
     nota: l.nota || undefined,
   }))
 }

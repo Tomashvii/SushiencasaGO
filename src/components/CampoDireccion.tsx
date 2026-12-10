@@ -60,7 +60,8 @@ export default function CampoDireccion({ valor, caja, onCambio, onUbicar, onBusc
       setSugerencias(lista)
       setActiva(-1)
       if (esquina) cb.current.onUbicar(esquina)
-      else if (lista[0]) cb.current.onUbicar({ lat: lista[0].lat, lng: lista[0].lng, precision: 'aproximada', etiqueta: lista[0].titulo })
+      // Con nomenclatura, la sugerencia de texto suele ser la calle entera (lejos de la casa): mejor no mover el pin.
+      else if (!dir && lista[0]) cb.current.onUbicar({ lat: lista[0].lat, lng: lista[0].lng, precision: 'aproximada', etiqueta: lista[0].titulo })
       else cb.current.onUbicar(null)
     } catch {
       /* búsqueda cancelada por una más nueva */

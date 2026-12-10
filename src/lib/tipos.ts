@@ -23,7 +23,10 @@ export type Producto = {
   eliminado: boolean
   orden: number
   adiciones: string[] // ids de adiciones permitidas
+  grupos?: GrupoSabores[] // p. ej. combos: "Elige 2 rollos classic"
 }
+
+export type GrupoSabores = { id?: string; nombre: string; categoria_id: string; cantidad: number; orden: number }
 
 export type Cupon = {
   id: string
@@ -85,6 +88,7 @@ export type PedidoItem = {
   cantidad: number
   nota: string | null
   subtotal: number
+  sabores?: { grupo: string; nombre: string; cantidad: number }[]
   pedido_item_adiciones: PedidoItemAdicion[]
 }
 

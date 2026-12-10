@@ -84,6 +84,8 @@ Deno.serve(async (req) => {
           precio_unitario: item.precio_unitario,
           cantidad: item.cantidad,
           nota: item.nota,
+          // Solo se manda si hay sabores, para no fallar en una base sin la columna.
+          ...(item.sabores.length ? { sabores: item.sabores } : {}),
           subtotal: item.subtotal,
         })
         .select('id')

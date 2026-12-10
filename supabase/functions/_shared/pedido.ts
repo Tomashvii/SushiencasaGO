@@ -1,14 +1,20 @@
 // Cálculo de totales, cupones y mensaje de WhatsApp (lógica pura).
 
-export type ProductoPrecio = { id: string; nombre: string; precio: number; adiciones_permitidas: string[] }
+export type GrupoSabores = { id: string; nombre: string; categoria_id: string; cantidad: number; orden?: number }
+export type ProductoPrecio = { id: string; nombre: string; precio: number; adiciones_permitidas: string[]; grupos?: GrupoSabores[] }
+/** Productos que se pueden elegir como sabor (p. ej. los rollos special y classic). */
+export type SaborDisponible = { id: string; nombre: string; categoria_id: string }
 export type AdicionPrecio = { id: string; nombre: string; tipo: 'extra' | 'salsa'; precio: number }
 
 export type ItemSolicitado = {
   producto_id: string
   cantidad: number
   adiciones?: { adicion_id: string; cantidad?: number }[]
+  sabores?: { grupo_id: string; producto_id: string; cantidad?: number }[]
   nota?: string
 }
+
+export type SaborCalculado = { grupo: string; nombre: string; cantidad: number }
 
 export type ItemCalculado = {
   producto_id: string
@@ -16,6 +22,7 @@ export type ItemCalculado = {
   precio_unitario: number
   cantidad: number
   adiciones: { adicion_id: string; nombre: string; tipo: 'extra' | 'salsa'; precio: number; cantidad: number }[]
+  sabores: SaborCalculado[]
   nota: string | null
   subtotal: number
 }
@@ -46,6 +53,7 @@ export function calcularItems(
   solicitados: ItemSolicitado[],
   productos: Map<string, ProductoPrecio>,
   adiciones: Map<string, AdicionPrecio>,
+  saboresDisponibles: Map<string, SaborDisponible> = new Map(),
 ): ItemCalculado[] {
   if (!solicitados.length) throw new ErrorPedido('El carrito está vacío')
   if (solicitados.length > MAXIMO_LINEAS) throw new ErrorPedido('El pedido tiene demasiados productos distintos')
@@ -64,6 +72,7 @@ export function calcularItems(
       if (!(cant >= 1 && cant <= 20)) throw new ErrorPedido('Cantidad de adición no válida')
       return { adicion_id: adicion.id, nombre: adicion.nombre, tipo: adicion.tipo, precio: adicion.precio, cantidad: cant }
     })
+    const sabores = validarSabores(producto, s.sabores ?? [], saboresDisponibles)
     const precioUnitario = producto.precio + extras.reduce((t, e) => t + e.precio * e.cantidad, 0)
     return {
       producto_id: producto.id,
@@ -71,10 +80,47 @@ export function calcularItems(
       precio_unitario: precioUnitario,
       cantidad,
       adiciones: extras,
+      sabores,
       nota: s.nota?.trim().slice(0, 200) || null,
       subtotal: precioUnitario * cantidad,
     }
   })
+}
+
+/** Revisa que cada grupo del combo tenga exactamente los sabores que pide y que existan. */
+export function validarSabores(
+  producto: ProductoPrecio,
+  elegidos: NonNullable<ItemSolicitado['sabores']>,
+  disponibles: Map<string, SaborDisponible>,
+): SaborCalculado[] {
+  const grupos = producto.grupos ?? []
+  if (!grupos.length) {
+    if (elegidos.length) throw new ErrorPedido(`${producto.nombre} no lleva sabores para elegir`)
+    return []
+  }
+  if (elegidos.length > 40) throw new ErrorPedido('Demasiados sabores en un producto')
+  const salida: SaborCalculado[] = []
+  for (const g of [...grupos].sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0))) {
+    let total = 0
+    for (const e of elegidos.filter((x) => x.grupo_id === g.id)) {
+      const sabor = disponibles.get(e.producto_id)
+      if (!sabor || sabor.categoria_id !== g.categoria_id) throw new ErrorPedido(`Uno de los sabores de ${producto.nombre} ya no está disponible`)
+      const cant = Math.floor(Number(e.cantidad ?? 1))
+      if (!(cant >= 1 && cant <= g.cantidad)) throw new ErrorPedido('Cantidad de sabor no válida')
+      total += cant
+      const previo = salida.find((x) => x.grupo === g.nombre && x.nombre === sabor.nombre)
+      if (previo) previo.cantidad += cant
+      else salida.push({ grupo: g.nombre, nombre: sabor.nombre, cantidad: cant })
+    }
+    if (total !== g.cantidad) throw new ErrorPedido(`En ${producto.nombre}: ${g.nombre.toLowerCase()} (${g.cantidad})`)
+  }
+  if (elegidos.some((e) => !grupos.some((g) => g.id === e.grupo_id))) throw new ErrorPedido(`Revisa los sabores de ${producto.nombre}`)
+  return salida
+}
+
+/** "Dragón Roll, 2× Tommy Roll" */
+export function textoSabores(sabores: SaborCalculado[]): string {
+  return sabores.map((s) => (s.cantidad > 1 ? `${s.cantidad}× ${s.nombre}` : s.nombre)).join(', ')
 }
 
 /** Devuelve el motivo si el cupón no sirve, o null si es válido. */
@@ -140,6 +186,7 @@ export function mensajeWhatsApp(d: DatosMensaje): string {
       .join(', ')
     return [
       `${emojiDePlato(i.nombre)} ${i.cantidad} × *${i.nombre}* — ${formatoPesos(i.subtotal)}`,
+      ...(i.sabores?.length ? [`      🍣 Sabores: ${textoSabores(i.sabores)}`] : []),
       ...(extras ? [`      ↳ ${extras}`] : []),
       ...(i.nota ? [`      ✏️ ${i.nota}`] : []),
     ]

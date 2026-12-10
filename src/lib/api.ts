@@ -1,26 +1,28 @@
 import { FunctionsHttpError } from '@supabase/supabase-js'
 import { supabase } from './supabase'
-import type { Adicion, Categoria, ConfigDomicilio, Cotizacion, Producto } from './tipos'
+import type { Adicion, Categoria, ConfigDomicilio, Cotizacion, GrupoSabores, Producto } from './tipos'
 
 export type Catalogo = { categorias: Categoria[]; productos: Producto[]; adiciones: Adicion[] }
 
+const SELECCION_PRODUCTOS = '*, producto_adiciones(adicion_id), producto_grupos(id, nombre, categoria_id, cantidad, orden)'
+
 export async function cargarCatalogo(): Promise<Catalogo> {
-  const [cat, prod, adi] = await Promise.all([
+  const productosVisibles = (seleccion: string) =>
+    supabase.from('productos').select(seleccion).eq('visible', true).eq('eliminado', false).order('orden')
+  const [cat, prodConGrupos, adi] = await Promise.all([
     supabase.from('categorias').select('*').eq('visible', true).order('orden'),
-    supabase
-      .from('productos')
-      .select('*, producto_adiciones(adicion_id)')
-      .eq('visible', true)
-      .eq('eliminado', false)
-      .order('orden'),
+    productosVisibles(SELECCION_PRODUCTOS),
     supabase.from('adiciones').select('*').eq('visible', true).eq('eliminado', false).order('orden'),
   ])
+  // Si la base todavía no tiene los grupos de sabores, el menú carga igual sin ellos.
+  const prod = prodConGrupos.error ? await productosVisibles('*, producto_adiciones(adicion_id)') : prodConGrupos
   for (const r of [cat, prod, adi]) if (r.error) throw r.error
   return {
     categorias: cat.data as Categoria[],
-    productos: (prod.data ?? []).map(({ producto_adiciones, ...p }) => ({
+    productos: ((prod.data ?? []) as unknown as Record<string, unknown>[]).map(({ producto_adiciones, producto_grupos, ...p }) => ({
       ...p,
-      adiciones: (producto_adiciones as { adicion_id: string }[]).map((a) => a.adicion_id),
+      adiciones: ((producto_adiciones ?? []) as { adicion_id: string }[]).map((a) => a.adicion_id),
+      grupos: ((producto_grupos ?? []) as GrupoSabores[]).sort((a, b) => a.orden - b.orden),
     })) as Producto[],
     adiciones: adi.data as Adicion[],
   }
@@ -44,7 +46,13 @@ async function mensajeDeError(error: unknown): Promise<string> {
   return 'No pudimos conectar con el servidor. Revisa tu conexión e intenta de nuevo.'
 }
 
-export type ItemParaServidor = { producto_id: string; cantidad: number; adiciones: { adicion_id: string; cantidad: number }[]; nota?: string }
+export type ItemParaServidor = {
+  producto_id: string
+  cantidad: number
+  adiciones: { adicion_id: string; cantidad: number }[]
+  sabores?: { grupo_id: string; producto_id: string; cantidad: number }[]
+  nota?: string
+}
 
 export async function cotizar(entrada: { lat?: number; lng?: number; items?: ItemParaServidor[]; cupon?: string | null }): Promise<Cotizacion> {
   const { data, error } = await supabase.functions.invoke('cotizar', { body: entrada })
