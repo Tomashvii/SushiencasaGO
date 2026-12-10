@@ -284,3 +284,53 @@ export async function ubicarCruce(
     vias.filter((v) => !re.test(v.nombre)),
   )
 }
+
+// --- Datos locales (public/datos/calles-norte.json, generado desde OpenStreetMap) ---------
+
+export type DatosCalles = { version: number; escala: number; nombres: string[]; vias: [number, number[]][] }
+
+/** Índice por nombre: "Calle 147" → tramos. */
+export type IndiceCalles = Map<string, Punto[][]>
+
+export function indexarCalles(d: DatosCalles): IndiceCalles {
+  const indice: IndiceCalles = new Map()
+  for (const [i, plano] of d.vias) {
+    const puntos: Punto[] = []
+    let lat = 0
+    let lng = 0
+    for (let k = 0; k < plano.length; k += 2) {
+      lat += plano[k]
+      lng += plano[k + 1]
+      puntos.push({ lat: lat / d.escala, lng: lng / d.escala })
+    }
+    const nombre = d.nombres[i]
+    const lista = indice.get(nombre) ?? []
+    lista.push(puntos)
+    indice.set(nombre, lista)
+  }
+  return indice
+}
+
+const RE_TIPO_CRUCE: Record<TipoVia, RegExp> = {
+  Calle: /^(Avenida |Av[.] )?(Carrera|Transversal) \d/i,
+  Diagonal: /^(Avenida |Av[.] )?(Carrera|Transversal) \d/i,
+  Carrera: /^(Avenida |Av[.] )?(Calle|Diagonal) \d/i,
+  Transversal: /^(Avenida |Av[.] )?(Calle|Diagonal) \d/i,
+}
+
+/** Ubica la dirección con el índice local: sin red, instantáneo. */
+export function ubicarConIndice(dir: DireccionColombiana, regexVia: string, indice: IndiceCalles): ResultadoCruce | null {
+  const re = new RegExp(regexVia, 'i')
+  const objetivo = valorNumero(dir.cruce.numero)
+  if (objetivo === null) return null
+  const principales: Via[] = []
+  const cruces: Via[] = []
+  for (const [nombre, tramos] of indice) {
+    if (re.test(nombre)) principales.push({ nombre, tramos })
+    else if (RE_TIPO_CRUCE[dir.via.tipo].test(nombre)) {
+      const n = numeroDeNombre(nombre)
+      if (n !== null && Math.abs(n - objetivo) <= 6) cruces.push({ nombre, tramos })
+    }
+  }
+  return ubicarEnVias(dir, principales, cruces)
+}
