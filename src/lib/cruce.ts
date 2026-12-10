@@ -235,10 +235,13 @@ export function ubicarEnVias(dir: DireccionColombiana, viasPrincipales: Via[], c
 export async function consultarOverpass(consulta: string, senal?: AbortSignal, servidores = SERVIDORES_OVERPASS, msPorServidor = 8000): Promise<Elemento[] | null> {
   for (const url of servidores) {
     if (senal?.aborted) throw new DOMException('cancelada', 'AbortError')
-    const limite = AbortSignal.timeout(msPorServidor)
-    const combinada = senal ? AbortSignal.any([senal, limite]) : limite
+    // Tiempo límite por servidor sin AbortSignal.any (no existe en iPhone con iOS < 17.4)
+    const control = new AbortController()
+    const reloj = setTimeout(() => control.abort(), msPorServidor)
+    const cancelar = () => control.abort()
+    senal?.addEventListener('abort', cancelar)
     try {
-      const r = await fetch(url, { method: 'POST', body: new URLSearchParams({ data: consulta }), signal: combinada })
+      const r = await fetch(url, { method: 'POST', body: new URLSearchParams({ data: consulta }), signal: control.signal })
       if (!r.ok) continue
       const datos = await r.json()
       // Overpass a veces responde 200 con un error de tiempo o de cupo en "remark"
@@ -246,10 +249,15 @@ export async function consultarOverpass(consulta: string, senal?: AbortSignal, s
       return datos.elements ?? []
     } catch (e) {
       if (senal?.aborted) throw e
+    } finally {
+      clearTimeout(reloj)
+      senal?.removeEventListener('abort', cancelar)
     }
   }
   return null
 }
+
+const cache = new Map<string, Elemento[]>()
 
 /** Ubica una dirección con nomenclatura en OSM. null si no hay datos suficientes o los servidores no responden. */
 export async function ubicarCruce(
@@ -259,8 +267,15 @@ export async function ubicarCruce(
   senal?: AbortSignal,
   servidores?: string[],
 ): Promise<ResultadoCruce | null> {
-  const elementos = await consultarOverpass(consultaOverpass(dir, caja, regexVia), senal, servidores)
-  if (!elementos) return null
+  const consulta = consultaOverpass(dir, caja, regexVia)
+  // La misma vía y cruce se reusan mientras el cliente corrige la placa (19-2 → 19-20)
+  let elementos = cache.get(consulta) ?? null
+  if (!elementos) {
+    elementos = await consultarOverpass(consulta, senal, servidores)
+    if (!elementos) return null
+    cache.set(consulta, elementos)
+    if (cache.size > 30) cache.delete(cache.keys().next().value!)
+  }
   const re = new RegExp(regexVia, 'i')
   const vias = viasDeRespuesta(elementos)
   return ubicarEnVias(

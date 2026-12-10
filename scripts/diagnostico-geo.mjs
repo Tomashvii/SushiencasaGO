@@ -2,6 +2,9 @@
 import { leerDireccion, regexNombreOsm } from '../src/lib/nomenclatura.ts'
 import { consultaOverpass, ubicarCruce, SERVIDORES_OVERPASS } from '../src/lib/cruce.ts'
 
+// Node no manda User-Agent y Overpass lo rechaza (429); los navegadores sí lo mandan.
+const fetchOriginal = globalThis.fetch
+globalThis.fetch = (url, init = {}) => fetchOriginal(url, { ...init, headers: { 'User-Agent': 'SushiEnCasaGO/1.0 (+https://github.com/Tomashvii/SushiencasaGO)', ...(init.headers ?? {}) } })
 const CAJA = { sur: 4.66, oeste: -74.1, norte: 4.8, este: -73.99 }
 const DIRS = process.argv[2] ? [process.argv[2]] : [
   'Calle 147 # 19-20', 'Cl 147 # 19 - 20', 'Carrera 19 # 147-20', 'Kr 7 # 155c - 20', 'Ak 7 # 155c 20', 'Calle 161 # 7-50',
@@ -23,7 +26,7 @@ for (const url of SERVIDORES_OVERPASS) {
     const txt = await r.text()
     let j = null; try { j = JSON.parse(txt) } catch {}
     const nombres = [...new Set((j?.elements ?? []).map((e) => e.tags?.name))]
-    console.log(`SERVIDOR ${url}: ${r.status} ${Date.now() - t0}ms elementos=${j?.elements?.length ?? '-'} remark=${j?.remark ?? ''} nombres=${nombres.slice(0, 15).join(' | ')} ${j ? '' : txt.slice(0, 300)}`)
+    console.log(`SERVIDOR ${url}: ${r.status} ${Date.now() - t0}ms elementos=${j?.elements?.length ?? '-'} remark=${j?.remark ?? ''} nombres=${nombres.slice(0, 15).join(' | ')} ${j ? '' : 'CUERPO:' + txt.slice(0, 300)}`)
   } catch (e) { console.log(`SERVIDOR ${url}: ERR ${e.name} ${Date.now() - t0}ms`) }
 }
 // 2) Photon sin "lang" (lang=es da 400)
